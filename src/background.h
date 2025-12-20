@@ -95,6 +95,10 @@ void backgroundLoop(void *parameter) {
 #if !defined(ENABLE_HOME_ASSISTANT)
       stateManager.updateBrightnessFromTime(time);
 #endif
+      // Enable Christmas mode during December (tm_mon is 0-indexed, so 11 = December)
+      bool isDecember = (time.tm_mon == 11);
+      stateManager.setChristmasMode(isDecember);
+
       nextTimeCheck = now + timeCheckInterval;
     }
 #endif
