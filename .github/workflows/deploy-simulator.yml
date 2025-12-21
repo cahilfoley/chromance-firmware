@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "simulator/**"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +16,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,21 +40,17 @@ jobs:
         working-directory: simulator
         run: npm run build
 
+      - name: Add .nojekyll file
+        run: touch simulator/dist/.nojekyll
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: simulator/dist
+          path: ./simulator/dist
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

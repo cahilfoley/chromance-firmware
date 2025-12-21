@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  // Base path for GitHub Pages - uses repo name
-  base: '/chromance-platformio/',
+  // Use relative paths for assets - works with any deployment path
+  base: './',
   build: {
     outDir: 'dist',
   },
