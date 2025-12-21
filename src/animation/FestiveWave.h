@@ -30,34 +30,22 @@ class FestiveWave : public Animation {
       value = map(animationDuration, animationChangeTime - 1000, animationChangeTime + 1, 220, 0);
     }
 
-    // Slower wave movement for a more relaxed festive feel
-    int waveShift = map(animationDuration, 0, animationChangeTime, 800, 0);
+    // Wave movement
+    float waveShift = fmap(animationDuration, 0, animationChangeTime, 0, 1000);
 
     for (auto &strip : graph.strips) {
       for (auto &led : strip.ledCoordinates) {
-        // Use a diagonal wave pattern
-        int wavePosition = led.x + led.y + waveShift;
+        // Horizontal wave pattern with narrower bands
+        float wavePosition = led.x * 0.12 + waveShift * 0.06;
 
-        // Create alternating red and green bands with smooth transitions
-        float sineWave = sin(wavePosition * 0.03);
+        // Sine wave with sharper transitions (less blending)
+        float sineWave = sin(wavePosition);
+        // Cube the sine to make transitions sharper
+        float sharpWave = sineWave * sineWave * sineWave;
+        byte blendFactor = (sharpWave + 1.0) * 127.5;
 
-        // Map sine wave to color blend between red and green
-        CRGB color;
-        if (sineWave > 0.3) {
-          // Red zone
-          byte intensity = map(sineWave * 100, 30, 100, 150, 255);
-          color = CRGB(scale8(255, intensity), 0, 0);
-        } else if (sineWave < -0.3) {
-          // Green zone
-          byte intensity = map(abs(sineWave) * 100, 30, 100, 150, 255);
-          color = CRGB(0, scale8(255, intensity), 0);
-        } else {
-          // Transition zone - add some white/gold sparkle
-          byte blendFactor = map(sineWave * 100, -30, 30, 0, 255);
-          color = blend(CRGB(0, 200, 0), CRGB(200, 0, 0), blendFactor);
-          // Add a touch of warmth in transition zones
-          color += CRGB(30, 20, 5);
-        }
+        // Smooth blend between green and red
+        CRGB color = blend(CRGB(0, 180, 0), CRGB(180, 0, 0), blendFactor);
 
         // Apply brightness
         color.nscale8(value);

@@ -38,9 +38,8 @@ const int animationChangeTime = 30000;
 
 // Christmas animations (automatically enabled during December)
 #define CHRISTMAS_SPARKLE_ENABLED true     // Random sparkles in Christmas colors
-#define CANDY_CANE_PULSES_ENABLED true     // Red and white ripple pulses
+#define CANDY_CANE_PULSES_ENABLED true     // Red and green ripple pulses
 #define FESTIVE_WAVE_ENABLED true          // Red/green wave animation
-#define CHRISTMAS_TWINKLE_ENABLED true     // Multi-colored Christmas lights twinkle
 
 /** For random pulse animations, the duration between pulses */
 const int randomPulseInterval = 2000;

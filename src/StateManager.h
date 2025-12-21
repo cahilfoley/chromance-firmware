@@ -27,7 +27,6 @@
 // Christmas animations
 #include "animation/CandyCanePulses.h"
 #include "animation/ChristmasSparkle.h"
-#include "animation/ChristmasTwinkle.h"
 #include "animation/FestiveWave.h"
 
 RandomPulses randomPulses;
@@ -42,7 +41,6 @@ ReadingMode readingMode;
 ChristmasSparkle christmasSparkle;
 CandyCanePulses candyCanePulses;
 FestiveWave festiveWave;
-ChristmasTwinkle christmasTwinkle;
 
 Animation* animations[] = {
 #if STAR_TWINKLE_ENABLED
@@ -81,9 +79,6 @@ Animation* animations[] = {
 #endif
 #if FESTIVE_WAVE_ENABLED
     &festiveWave,
-#endif
-#if CHRISTMAS_TWINKLE_ENABLED
-    &christmasTwinkle,
 #endif
 };
 
@@ -190,9 +185,6 @@ class StateManager {
 #endif
 #if FESTIVE_WAVE_ENABLED
     festiveWave.includeInAutoCycle = enable;
-#endif
-#if CHRISTMAS_TWINKLE_ENABLED
-    christmasTwinkle.includeInAutoCycle = enable;
 #endif
     unlock();
 

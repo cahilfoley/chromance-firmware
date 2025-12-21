@@ -4,6 +4,13 @@
 #include "animation/base/RippleBasedAnimation.h"
 #include "config.h"
 
+// Red and green colors for festive pulses
+const byte festiveColorCount = 2;
+const CRGB festivePulseColors[festiveColorCount] = {
+    CRGB(255, 0, 0),  // Red
+    CRGB(0, 255, 0),  // Green
+};
+
 class CandyCanePulses : public RippleBasedAnimation {
  public:
   CandyCanePulses() : RippleBasedAnimation("Candy Cane Pulses", CANDY_CANE_PULSES) {
@@ -17,8 +24,8 @@ class CandyCanePulses : public RippleBasedAnimation {
     if (now - lastPulse <= pulseInterval) return;
 
     lastPulse = now;
-    lastColorIndex = (lastColorIndex + 1) % candyCaneColorCount;
-    auto baseColor = &candyCaneColors[lastColorIndex];
+    lastColorIndex = (lastColorIndex + 1) % festiveColorCount;
+    auto baseColor = &festivePulseColors[lastColorIndex];
 
     auto node = &graph.nodes[random(NODE_COUNT)];
     byte loopProtection = 0;
