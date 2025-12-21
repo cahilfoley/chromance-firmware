@@ -36,6 +36,11 @@ const int animationChangeTime = 30000;
 #define STAR_TWINKLE_ENABLED true      // Draw twinkling stars
 #define READING_MODE_ENABLED true      // Set all LEDs to warm white for reading
 
+// Christmas animations (automatically enabled during December)
+#define CHRISTMAS_SPARKLE_ENABLED true     // Random sparkles in Christmas colors
+#define CANDY_CANE_PULSES_ENABLED true     // Red and green ripple pulses
+#define FESTIVE_WAVE_ENABLED true          // Red/green wave animation
+
 /** For random pulse animations, the duration between pulses */
 const int randomPulseInterval = 2000;
 
@@ -62,6 +67,22 @@ const byte rainbowStartHue = 0;
 const byte rainbowEndHue = 255;
 const byte starRGB[3] = {255, 255, 255};
 #endif
+
+// Christmas color palette
+const byte christmasColorCount = 4;
+const CRGB christmasColors[christmasColorCount] = {
+    CRGB(255, 0, 0),      // Red
+    CRGB(0, 255, 0),      // Green
+    CRGB(255, 255, 255),  // White
+    CRGB(255, 200, 50),   // Gold/warm yellow
+};
+
+// Candy cane colors (red and white stripes)
+const byte candyCaneColorCount = 2;
+const CRGB candyCaneColors[candyCaneColorCount] = {
+    CRGB(255, 0, 0),      // Red
+    CRGB(255, 255, 255),  // White
+};
 
 // NTP configuration //
 const char* ntpServer = "pool.ntp.org";

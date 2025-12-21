@@ -9,10 +9,14 @@ enum AnimationType {
   FLAT_RAINBOW,
   STAR_TWINKLE,
   READING_MODE,
-  // RING_PULSE,
+  // Christmas animations
+  CHRISTMAS_SPARKLE,
+  CANDY_CANE_PULSES,
+  FESTIVE_WAVE,
 };
 
 const char animationOptions[] =
-    "Random Pulses;Cube Pulses;Rainbow Wave;Starburst Pulses;Flat Rainbow;Star Twinkle;Reading Mode";
+    "Random Pulses;Cube Pulses;Rainbow Wave;Starburst Pulses;Flat Rainbow;Star Twinkle;Reading Mode;Christmas "
+    "Sparkle;Candy Cane Pulses;Festive Wave";
 
 #endif

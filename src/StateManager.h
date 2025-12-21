@@ -24,6 +24,11 @@
 #include "animation/base/Animation.h"
 #include "constants.h"
 
+// Christmas animations
+#include "animation/CandyCanePulses.h"
+#include "animation/ChristmasSparkle.h"
+#include "animation/FestiveWave.h"
+
 RandomPulses randomPulses;
 CubePulses cubePulses;
 RainbowWave rainbowWave;
@@ -31,6 +36,11 @@ StarburstPulses starburstPulses;
 FlatRainbow flatRainbow;
 StarTwinkle starTwinkle;
 ReadingMode readingMode;
+
+// Christmas animations
+ChristmasSparkle christmasSparkle;
+CandyCanePulses candyCanePulses;
+FestiveWave festiveWave;
 
 Animation* animations[] = {
 #if STAR_TWINKLE_ENABLED
@@ -60,6 +70,16 @@ Animation* animations[] = {
 #if READING_MODE_ENABLED
     &readingMode,
 #endif
+// Christmas animations (includeInAutoCycle is false, controlled by Christmas mode)
+#if CHRISTMAS_SPARKLE_ENABLED
+    &christmasSparkle,
+#endif
+#if CANDY_CANE_PULSES_ENABLED
+    &candyCanePulses,
+#endif
+#if FESTIVE_WAVE_ENABLED
+    &festiveWave,
+#endif
 };
 
 const int ANIMATION_COUNT = sizeof(animations) / sizeof(animations[0]);
@@ -76,6 +96,7 @@ class StateManager {
 
   bool enabled;
   bool autoChangeAnimation;
+  bool christmasMode = false;
   byte brightness;
   Animation* animation;
 
@@ -125,6 +146,54 @@ class StateManager {
     Serial.printf("[SM] Setting auto change to %d\n", autoChangeAnimation);
     autoChangeEnabledEmitter.emit(autoChangeAnimation, fromHA);
   };
+
+  void setChristmasMode(bool enable) {
+    if (christmasMode == enable) return;
+
+    christmasMode = enable;
+    Serial.printf("[SM] Christmas mode %s\n", enable ? "enabled" : "disabled");
+
+    lock();
+    // Toggle includeInAutoCycle for Christmas vs regular animations
+    // Regular animations: disable during Christmas
+#if STAR_TWINKLE_ENABLED
+    starTwinkle.includeInAutoCycle = !enable;
+#endif
+#if RANDOM_PULSES_ENABLED
+    randomPulses.includeInAutoCycle = !enable;
+#endif
+#if RAINBOW_WAVE_ENABLED
+    rainbowWave.includeInAutoCycle = !enable;
+#endif
+#if CUBE_PULSES_ENABLED
+    cubePulses.includeInAutoCycle = !enable;
+#endif
+#if STARBURST_PULSES_ENABLED
+    starburstPulses.includeInAutoCycle = !enable;
+#endif
+#if FLAT_RAINBOW_ENABLED
+    flatRainbow.includeInAutoCycle = !enable;
+#endif
+    // Reading mode always stays out of auto cycle
+
+    // Christmas animations: enable during Christmas
+#if CHRISTMAS_SPARKLE_ENABLED
+    christmasSparkle.includeInAutoCycle = enable;
+#endif
+#if CANDY_CANE_PULSES_ENABLED
+    candyCanePulses.includeInAutoCycle = enable;
+#endif
+#if FESTIVE_WAVE_ENABLED
+    festiveWave.includeInAutoCycle = enable;
+#endif
+    unlock();
+
+    // Switch to a Christmas animation if enabling, or regular animation if disabling
+    if (autoChangeAnimation) {
+      selectNextAnimation();
+    }
+  };
+
   void selectNextAnimation(bool fromHA = false) {
     lock();
     do {
