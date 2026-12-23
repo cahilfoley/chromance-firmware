@@ -11,6 +11,7 @@
 
 #include "chromance/animations/clock.h"
 #include "chromance/animations/snake.h"
+#include "chromance/apa102.h"
 #include "chromance/daylight.h"
 #include "chromance/pulses.h"
 #include "chromance/renderer.h"
@@ -27,7 +28,7 @@ namespace {
 float distance(Point a, Point b) { return std::hypot(a.x - b.x, a.y - b.y); }
 
 bool isDark(const Renderer& renderer) {
-  return std::all_of(renderer.pixels().begin(), renderer.pixels().end(), [](Rgb8 p) { return p == Rgb8{}; });
+  return std::all_of(renderer.pixels().begin(), renderer.pixels().end(), [](Light p) { return p == Light{}; });
 }
 
 float totalLight(const Frame& frame) {
@@ -252,6 +253,71 @@ void test_change_passes_through_black() {
   TEST_ASSERT_TRUE(wasDark);
 }
 
+// ---------------------------------------------------------------- LED data
+
+namespace {
+
+/// What an APA102 does with its 32 bits.
+Light decode(uint32_t word) {
+  TEST_ASSERT_EQUAL_HEX32(0xE0000000u, word & 0xE0000000u);
+  const float level = static_cast<float>(word >> 24 & 31) / 31.0f / 255.0f * 65535.0f;
+  const auto channel = [&](int shift) { return static_cast<uint16_t>(static_cast<float>(word >> shift & 255) * level + 0.5f); };
+  return {channel(0), channel(8), channel(16)};
+}
+
+}  // namespace
+
+void test_led_encoding_is_accurate_at_every_level() {
+  uint16_t previous = 0;
+  for (int light = 0; light <= 65535; light++) {
+    const auto v = static_cast<uint16_t>(light);
+    const Light shown = decode(apa102::encode({v, static_cast<uint16_t>(v / 2), 0}));
+    TEST_ASSERT_INT_WITHIN(5 + light / 200, light, shown.r);
+    TEST_ASSERT_INT_WITHIN(5 + light / 200, light / 2, shown.g);
+    TEST_ASSERT_EQUAL(0, shown.b);
+    TEST_ASSERT_TRUE(shown.r + 1 + light / 200 >= previous);  // changing level may round down by half a step
+    previous = shown.r;
+  }
+  TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, apa102::encode({65535, 65535, 65535}));
+  TEST_ASSERT_EQUAL_HEX32(0xFF0000FFu, apa102::encode({65535, 0, 0}));  // level, blue, green, red
+}
+
+void test_four_chains_are_interleaved() {
+  Random random(7);
+  std::array<Light, kLedCount> pixels;
+  for (Light& p : pixels) {
+    p = {static_cast<uint16_t>(random.next()), static_cast<uint16_t>(random.next()), static_cast<uint16_t>(random.next())};
+  }
+  static apa102::Buffer buffer;
+  apa102::encodeFrame(pixels, buffer);
+
+  for (int channel = 0; channel < kChannelCount; channel++) {
+    // Follow one data line: it carries bit `channel` of each half byte, upper half first.
+    const auto word = [&](int index) {
+      uint32_t bits = 0;
+      for (int i = 0; i < 32; i++) {
+        const uint8_t byte = buffer[index * 16 + i / 2];
+        bits = bits << 1 | ((i % 2 == 0 ? byte >> 4 : byte) >> channel & 1);
+      }
+      return bits;
+    };
+    TEST_ASSERT_EQUAL_HEX32(0, word(0));
+    for (int i = 0; i < apa102::kWordsPerChannel - 1; i++) {
+      const uint32_t expected = i < kChannelLengths[channel] ? apa102::encode(pixels[channelOffset(channel) + i]) : 0;
+      TEST_ASSERT_EQUAL_HEX32(expected, word(1 + i));
+    }
+  }
+}
+
+void test_current_limit() {
+  std::array<Light, kLedCount> pixels;
+  pixels.fill({65535, 65535, 65535});
+  apa102::limitCurrent(pixels, 40000);
+  TEST_ASSERT_EQUAL(65535, pixels[0].r);
+  apa102::limitCurrent(pixels, 3360);  // a tenth of what they would draw
+  TEST_ASSERT_INT_WITHIN(5, 6553, pixels[559].b);
+}
+
 // ---------------------------------------------------------------- show logic
 
 void test_scene_survives_packing() {
@@ -437,6 +503,9 @@ int main() {
   RUN_TEST(test_power_off_and_on_restores_reading_mode);
   RUN_TEST(test_still_picture_is_not_resent);
   RUN_TEST(test_change_passes_through_black);
+  RUN_TEST(test_led_encoding_is_accurate_at_every_level);
+  RUN_TEST(test_four_chains_are_interleaved);
+  RUN_TEST(test_current_limit);
   RUN_TEST(test_scene_survives_packing);
   RUN_TEST(test_cycle_follows_playlist_across_clock_wrap);
   RUN_TEST(test_choosing_stops_the_cycle_and_restarts);

@@ -14,14 +14,11 @@ float approach(float value, float target, float maxChange) {
   return value < target ? std::min(value + maxChange, target) : std::max(value - maxChange, target);
 }
 
-uint8_t toByte(float v) { return static_cast<uint8_t>(clamp01(v) * 255.0f + 0.5f); }
-
 }  // namespace
 
 bool Renderer::render(const Scene& scene, float dt) {
   dt = std::min(std::max(dt, 0.0f), kMaxStep);
 
-  const uint8_t previousBrightness = brightness();
   brightness_ = approach(brightness_, static_cast<float>(scene.brightness), kBrightnessPerSecond * dt);
   updateFade(scene, dt);
 
@@ -31,8 +28,7 @@ bool Renderer::render(const Scene& scene, float dt) {
     catalog_.get(current_.animation).render(stage, frame_, dt);
   }
 
-  const bool pixelsChanged = writePixels();
-  return pixelsChanged || brightness() != previousBrightness;
+  return writePixels();
 }
 
 void Renderer::updateFade(const Scene& scene, float dt) {
@@ -50,10 +46,16 @@ void Renderer::updateFade(const Scene& scene, float dt) {
 }
 
 bool Renderer::writePixels() {
+  const float fullLight = 65535.0f * brightness_ / 255.0f;
+  const auto toLight = [this, fullLight](float channel) {
+    const float level = clamp01(channel * fade_);
+    return static_cast<uint16_t>(level * level * fullLight + 0.5f);
+  };
+
   bool changed = false;
   for (int i = 0; i < kLedCount; i++) {
     const Color& c = frame_[i];
-    const Rgb8 pixel = {toByte(c.r * fade_), toByte(c.g * fade_), toByte(c.b * fade_)};
+    const Light pixel = {toLight(c.r), toLight(c.g), toLight(c.b)};
     changed |= pixel != pixels_[i];
     pixels_[i] = pixel;
   }

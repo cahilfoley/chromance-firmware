@@ -32,6 +32,7 @@ class HomeAssistant {
 
  private:
   void report();
+  void reportFrames();
 
   /// The library's callbacks are plain functions, so they need a way back to the object.
   static HomeAssistant* instance_;
@@ -46,4 +47,6 @@ class HomeAssistant {
   HALight light_{"chromance-light", HALight::BrightnessFeature};
   AnimationSelect animation_{"chromance-animation"};
   HASwitch cycle_{"chromance-cycle"};
+  HASensorNumber frameRate_{"chromance-frame-rate"};
+  HASensorNumber slowestFrame_{"chromance-slowest-frame", HANumber::PrecisionP2};
 };

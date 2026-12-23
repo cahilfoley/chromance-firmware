@@ -20,7 +20,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deflateSync } from 'node:zlib'
-import { BOUNCE, EXPOSURE, JOINT_RADIUS, LED_GAMMA, MARGIN, REACH, STANDOFF, TUBE_HALF_WIDTH } from '../src/look'
+import { BOUNCE, EXPOSURE, JOINT_RADIUS, MARGIN, REACH, STANDOFF, TUBE_HALF_WIDTH } from '../src/look'
 import { Wall } from '../src/wall'
 
 const FRAME_RATE = 60
@@ -127,11 +127,11 @@ for (let y = 0; y < height; y++) {
 
 // ---------------------------------------------------------------- light
 
-function drawLight(pixels: Uint8Array): Float32Array {
+function drawLight(pixels: Uint16Array): Float32Array {
   const light = new Float32Array(width * height * 3)
   const reach = Math.ceil(REACH * scale)
   wall.leds.forEach((led, i) => {
-    const [r, g, b] = [0, 1, 2].map((c) => (pixels[i * 3 + c] / 255) ** LED_GAMMA * EXPOSURE)
+    const [r, g, b] = [0, 1, 2].map((c) => (pixels[i * 3 + c] / 65535) * EXPOSURE)
     if (r + g + b === 0) return
     const cx = (led.x + halfWidth) * scale - 0.5
     const cy = (led.y + halfHeight) * scale - 0.5
@@ -166,7 +166,7 @@ function toScreen(light: number[]): number[] {
 const PAINT = [0.72, 0.7, 0.66]
 const LAMP = [1, 0.94, 0.86]
 
-function drawPicture(pixels: Uint8Array, image: Uint8Array, left: number, top: number, stride: number): void {
+function drawPicture(pixels: Uint16Array, image: Uint8Array, left: number, top: number, stride: number): void {
   const light = drawLight(pixels)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {

@@ -12,11 +12,25 @@ constexpr float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v
 
 constexpr float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-inline float fract(float v) { return v - std::floor(v); }
+/// std::floor() for values that fit in an int. The ESP32 compiler turns the standard one into a slow library call.
+constexpr float fastFloor(float v) {
+  const float truncated = static_cast<float>(static_cast<int>(v));
+  return truncated > v ? truncated - 1.0f : truncated;
+}
+
+constexpr float fract(float v) { return v - fastFloor(v); }
+
+/// 2 to the power v, accurate to 0.3%, for the falling curves of trails and glows. Use where it runs once per LED.
+inline float fastExp2(float v) {
+  if (v < -100.0f) return 0.0f;
+  const float whole = fastFloor(v);
+  const float t = v - whole;
+  return std::ldexp(1.0f + t * (0.6565f + 0.3435f * t), static_cast<int>(whole));
+}
 
 /// sin() of an angle in turns, accurate to about 0.001. Several times cheaper than sinf().
 inline float sinTurns(float turns) {
-  const float t = turns - std::floor(turns + 0.5f);     // [-0.5, 0.5)
+  const float t = turns - fastFloor(turns + 0.5f);      // [-0.5, 0.5)
   const float y = 8.0f * t - 16.0f * t * std::fabs(t);  // parabola through the zeros and peaks
   return 0.225f * (y * std::fabs(y) - y) + y;           // correction term
 }

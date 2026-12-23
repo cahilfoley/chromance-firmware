@@ -56,7 +56,7 @@ void Shockwave::draw(const Layout& layout, const Wave& wave, Frame& frame) {
   for (int i = 0; i < kLedCount; i++) {
     const float behind = wave.radius - wave.distance.led(i);
     if (behind < -kFront) continue;
-    const float shape = behind < 0.0f ? 1.0f + behind / kFront : std::exp2(-behind / (kTail * 0.5f));
+    const float shape = behind < 0.0f ? 1.0f + behind / kFront : fastExp2(-behind / (kTail * 0.5f));
     if (shape < 0.004f) continue;
     frame.add(i, wave.color * (shape * (1.0f - wave.distance.led(i) / reach)));
   }

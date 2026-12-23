@@ -15,6 +15,8 @@ constexpr unsigned long kReconnectMillis = 30000;
 void Connectivity::begin(const char* ssid, const char* password) {
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+  // By default the radio naps between beacons, which holds up every incoming command by 100 ms or more.
+  WiFi.setSleep(false);
   WiFi.setHostname(config::kHostname);
   WiFi.begin(ssid, password);
   lastAttempt_ = millis();

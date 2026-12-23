@@ -6,17 +6,19 @@
 
 namespace chromance {
 
-/// One output pixel, ready for the LED driver. Same byte layout as FastLED's CRGB.
-struct Rgb8 {
-  uint8_t r = 0;
-  uint8_t g = 0;
-  uint8_t b = 0;
+/// The light one LED gives off, where 65535 is a channel's full output. Unlike Color this is linear: twice the number is
+/// twice the light. The LEDs can show about 13 bits of it (see apa102.h), so 8 would make slow, dim fades step.
+struct Light {
+  uint16_t r = 0;
+  uint16_t g = 0;
+  uint16_t b = 0;
 
-  constexpr bool operator==(const Rgb8& o) const { return r == o.r && g == o.g && b == o.b; }
-  constexpr bool operator!=(const Rgb8& o) const { return !(*this == o); }
+  constexpr bool operator==(const Light& o) const { return r == o.r && g == o.g && b == o.b; }
+  constexpr bool operator!=(const Light& o) const { return !(*this == o); }
 };
 
-/// Working colour used by animations. 1.0 is full drive on a channel.
+/// Working colour used by animations. 1.0 is full drive on a channel. The scale is perceptual: Renderer squares it to get
+/// Light, so 0.5 looks about half as bright but is a quarter of the light.
 ///
 /// Floats matter here: long fades in 8 bits lose at least one whole step per frame, so their length depended on the
 /// frame rate. The ESP32 has a single-precision FPU, so this is cheap as long as nobody writes a `double` literal.

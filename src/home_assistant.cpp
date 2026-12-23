@@ -1,5 +1,13 @@
 #include "home_assistant.h"
 
+#include "frame_stats.h"
+
+namespace {
+
+constexpr unsigned long kFrameReportMillis = 30000;
+
+}  // namespace
+
 HomeAssistant* HomeAssistant::instance_ = nullptr;
 
 HomeAssistant::HomeAssistant(chromance::Show& show) : show_(show), mqtt_(client_, device_) { instance_ = this; }
@@ -31,6 +39,15 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   animation_.setName("Animation");
   animation_.onCommand([](chromance::AnimationId id) { instance_->show_.choose(id, millis()); });
 
+  frameRate_.setName("Frame rate");
+  frameRate_.setIcon("mdi:speedometer");
+  frameRate_.setUnitOfMeasurement("fps");
+  slowestFrame_.setName("Slowest frame");
+  slowestFrame_.setIcon("mdi:timer-outline");
+  slowestFrame_.setUnitOfMeasurement("ms");
+
+  // Send small messages at once, instead of holding them back to be combined.
+  mqtt_.onConnected([]() { instance_->client_.setNoDelay(true); });
   mqtt_.begin(settings.host, settings.port, settings.username, settings.password);
 }
 
@@ -45,4 +62,14 @@ void HomeAssistant::report() {
   light_.setBrightness(scene.brightness);
   cycle_.setState(show_.autoCycle());
   animation_.setState(scene.animation);
+  reportFrames();
+}
+
+void HomeAssistant::reportFrames() {
+  static unsigned long lastReport = 0;
+  if (millis() - lastReport < kFrameReportMillis) return;
+  lastReport = millis();
+  const frame_stats::Summary summary = frame_stats::take();
+  frameRate_.setValue(summary.framesPerSecond);
+  slowestFrame_.setValue(summary.slowestMillis);
 }

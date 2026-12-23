@@ -5,6 +5,7 @@
   "frameworks": "*",
   "platforms": "*",
   "build": {
-    "flags": ["-Wdouble-promotion"]
+    "unflags": ["-Os", "-O0"],
+    "flags": ["-O2", "-fno-math-errno", "-Wdouble-promotion"]
   }
 }

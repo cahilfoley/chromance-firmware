@@ -2,6 +2,8 @@
 
 #include <chromance/renderer.h>
 
+#include <algorithm>
+#include <array>
 #include <optional>
 
 using namespace chromance;
@@ -16,6 +18,7 @@ Renderer& renderer() {
 }
 
 Scene scene;
+std::array<Light, kLedCount> average;
 
 }  // namespace
 
@@ -59,9 +62,28 @@ EXPORT(choose) void choose(int index) {
 
 EXPORT(setTimeOfDay) void setTimeOfDay(float seconds) { renderer().setTimeOfDay(seconds); }
 
+/// Advance by `dt` seconds in the same small steps as the wall, and average the light over them. That is what an eye sees:
+/// at 60 frames a second a fast pulse would otherwise jump from place to place.
 EXPORT(render) void render(float dt) {
+  constexpr float kWallStep = 0.002f;
+  constexpr float kLongest = 0.1f;  // after a pause, carry on instead of catching up
+  dt = std::min(dt, kLongest);
+  const int steps = std::max(1, static_cast<int>(dt / kWallStep + 0.5f));
+
+  static std::array<uint32_t, kLedCount * 3> sum;
+  sum.fill(0);
   scene.brightness = 255;
-  renderer().render(scene, dt);
+  for (int step = 0; step < steps; step++) {
+    renderer().render(scene, dt / static_cast<float>(steps));
+    for (int i = 0; i < kLedCount; i++) {
+      const Light& light = renderer().pixels()[i];
+      sum[i * 3] += light.r;
+      sum[i * 3 + 1] += light.g;
+      sum[i * 3 + 2] += light.b;
+    }
+  }
+  const auto mean = [steps](uint32_t total) { return static_cast<uint16_t>(total / static_cast<uint32_t>(steps)); };
+  for (int i = 0; i < kLedCount; i++) average[i] = {mean(sum[i * 3]), mean(sum[i * 3 + 1]), mean(sum[i * 3 + 2])};
 }
 
-EXPORT(pixelsPointer) const Rgb8* pixelsPointer() { return renderer().pixels().data(); }
+EXPORT(pixelsPointer) const Light* pixelsPointer() { return average.data(); }

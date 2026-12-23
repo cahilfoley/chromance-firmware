@@ -28,7 +28,7 @@ constexpr chromance::Daylight kDaylight = {255, 50, 7 * 60, 10 * 60, 18 * 60, 21
 constexpr uint8_t kButtonPin = 0;
 
 /// Limit on LED current in milliamps at 5 V, or 0 for no limit. All 560 LEDs at full white can draw over 30 A, so set
-/// this if your power supply can't deliver that. FastLED dims the wall to stay below it.
+/// this if your power supply can't deliver that. The wall is dimmed to stay below it.
 constexpr uint32_t kMaxMilliamps = 0;
 
 }  // namespace config

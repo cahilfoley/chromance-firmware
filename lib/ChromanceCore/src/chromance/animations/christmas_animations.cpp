@@ -175,7 +175,8 @@ void ChristmasTree::render(Stage& stage, Frame& frame, float dt) {
   }
 
   // A few snowflakes twinkle in the dark around it.
-  for (float& level : snow_) level *= std::exp2(-dt / 0.6f);
+  const float dim = std::exp2(-dt / 0.6f);
+  for (float& level : snow_) level *= dim;
   if (stage.random.between(0.0f, 1.0f) < dt * 5.0f) snow_[stage.random.below(kLedCount)] = stage.random.between(0.6f, 0.95f);
   for (int s = 0; s < kStripCount; s++) {
     if (parts_[s] != Part::Sky) continue;
@@ -337,7 +338,7 @@ void CandyStripes::render(Stage& stage, Frame& frame, float dt) {
       const Point p = stage.layout.leds[led].position;
       // A soft gleam crosses the wall now and then, like light on a wrapper.
       const float gleam = clamp01(1.0f - std::fabs(p.x + p.y * 0.4f - lerp(-5.0f, 5.0f, gleam_)) * 1.2f);
-      frame[led] = mix(Color(0.9f, 0.0f, 0.0f), Color(0.62f, 0.58f, 0.54f), white) * (0.9f + 0.25f * gleam);
+      frame[led] = mix(Color(0.9f, 0.0f, 0.0f), Color(0.51f, 0.47f, 0.42f), white) * (0.9f + 0.25f * gleam);
     }
   }
 }

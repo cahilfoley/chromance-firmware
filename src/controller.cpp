@@ -7,6 +7,7 @@
 #include "clock_time.h"
 #include "config.h"
 #include "connectivity.h"
+#include "frame_stats.h"
 #include "home_assistant.h"
 #include "rollback.h"
 #include "scene_link.h"
@@ -82,7 +83,7 @@ void run(void*) {
     connectivity.loop();
     if (connectivity.connected()) {
       if (config::kHomeAssistantEnabled) homeAssistant.loop();
-      rollback::reportHealthy();
+      if (frame_stats::running()) rollback::reportHealthy();
     }
 
     if (millis() - lastClockCheck >= kClockCheckMillis) {

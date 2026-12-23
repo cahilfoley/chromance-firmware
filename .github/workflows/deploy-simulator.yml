@@ -32,6 +32,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      # Holds the compiled C++ standard library, which takes far longer than our own code.
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: zig-${{ hashFiles('simulator/scripts/build-wasm.ts') }}
+
       - name: Install dependencies
         working-directory: simulator
         run: bun install --frozen-lockfile

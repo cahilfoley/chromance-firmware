@@ -11,7 +11,5 @@ export const STANDOFF = 0.085
 export const REACH = 1.1
 /** How bright the LEDs look compared with the room. */
 export const EXPOSURE = 6
-/** The LED driver applies about this gamma on top of the animation's colours. */
-export const LED_GAMMA = 2.8
 /** Light that has bounced around between wall and tube, which spreads much wider than direct light. */
 export const BOUNCE = 0.012

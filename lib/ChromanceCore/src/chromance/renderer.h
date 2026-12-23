@@ -21,8 +21,8 @@ class Renderer {
   /// Tell the animations the local time, in seconds since midnight. Only the clock uses it.
   void setTimeOfDay(float seconds) { secondsOfDay_ = seconds; }
 
-  const std::array<Rgb8, kLedCount>& pixels() const { return pixels_; }
-  uint8_t brightness() const { return static_cast<uint8_t>(brightness_ + 0.5f); }
+  /// What every LED should give off, with brightness and fades applied. Indexed by LED.
+  const std::array<Light, kLedCount>& pixels() const { return pixels_; }
   const Layout& layout() const { return layout_; }
 
  private:
@@ -39,9 +39,9 @@ class Renderer {
   Scene current_;
   bool started_ = false;
   float fade_ = 0.0f;  ///< 0 = black, 1 = fully visible.
-  float brightness_ = 0.0f;
+  float brightness_ = 0.0f;  ///< 0 to 255, following Scene::brightness smoothly.
   float secondsOfDay_ = -1.0f;
-  std::array<Rgb8, kLedCount> pixels_{};
+  std::array<Light, kLedCount> pixels_{};
 };
 
 }  // namespace chromance

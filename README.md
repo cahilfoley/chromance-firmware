@@ -45,6 +45,9 @@ green in the centre. If red is on the right, set `kMirrored` to `true` in `layou
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`).
 
+The wall is redrawn 500 times a second. All four LED chains are sent at once by the ESP32's SPI hardware
+(`src/led_output.cpp`), while the next frame is being drawn.
+
 ## Commands
 
 Copy `src/secrets.h.template` to `src/secrets.h` first, and fill it in.
@@ -60,7 +63,7 @@ bun run dev                         # needs uv or zig, to compile the C++
 bun run snapshot rain 1 2.5 4       # draw those moments to a PNG, no browser needed
 ```
 
-Settings are in `src/config.h`. To print the frame rate over serial, add `-DCHROMANCE_PROFILE` to `build_flags`.
+Settings are in `src/config.h`. Home Assistant shows the measured frame rate and the slowest frame.
 
 ## Adding an animation
 

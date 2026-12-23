@@ -83,11 +83,11 @@ export class Wall {
     this.wasm.reset(seed)
   }
 
-  /** Advance by `dt` seconds and return the LED colours as consecutive r, g, b bytes. */
-  render(dt: number, secondsOfDay = currentSecondsOfDay()): Uint8Array {
+  /** Advance by `dt` seconds and return the light from each LED as r, g, b, where 65535 is a channel at full power. */
+  render(dt: number, secondsOfDay = currentSecondsOfDay()): Uint16Array {
     this.wasm.setTimeOfDay(secondsOfDay)
     this.wasm.render(dt)
-    return new Uint8Array(this.wasm.memory.buffer, this.wasm.pixelsPointer(), this.leds.length * 3)
+    return new Uint16Array(this.wasm.memory.buffer, this.wasm.pixelsPointer(), this.leds.length * 3)
   }
 
   private readString(pointer: number): string {
