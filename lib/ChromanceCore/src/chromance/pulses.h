@@ -45,6 +45,8 @@ class PulseField {
     float age = 0.0f;
     float position = 0.0f;  ///< LED pitches travelled since leaving the last node.
     int8_t strip = 0;
+    int8_t lastStrip = Node::kNoStrip;  ///< The strip before this one, where the soft tip may still be filling in.
+    int8_t lastOrigin = 0;              ///< The node the pulse entered it from.
     Direction heading = Direction::Up;
     bool active = false;
   };

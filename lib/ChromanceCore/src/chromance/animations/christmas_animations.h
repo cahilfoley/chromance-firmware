@@ -78,7 +78,8 @@ class Snowflake : public Animation {
 
   DistanceField fromHub_;
   std::array<float, kSteps> pattern_{};  ///< Brightness along an arm. All six arms share it.
-  std::array<float, kLedCount> glitter_{};
+  std::array<float, kLedCount> sparks_{};   ///< Jumps up when a sparkle starts, then dies away.
+  std::array<float, kLedCount> glitter_{};  ///< Follows sparks_ softly. This is what gets drawn.
   float clock_ = 0.0f;
 };
 

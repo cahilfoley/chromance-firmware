@@ -12,11 +12,6 @@ constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
 constexpr Color kSnow = Color(0.8f, 0.9f, 1.0f);
 constexpr Color kNight = Color(0.0f, 0.12f, 0.42f);
 
-float smooth(float t) {
-  t = clamp01(t);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 Color brighter(const Color& a, const Color& b) {
   return {std::max(a.r, b.r), std::max(a.g, b.g), std::max(a.b, b.b)};
 }
@@ -293,30 +288,38 @@ void Snowflake::render(Stage& stage, Frame& frame, float dt) {
   constexpr float kHoldSeconds = 5.0f;
   constexpr float kMeltSeconds = 2.5f;
   constexpr float kRadius = 2.0f;  // the wall is only six-fold symmetrical this far from the hub
+  constexpr float kFront = 3.0f / kPitches;  // the growing edge spans three LEDs, so it glides instead of hopping
 
   clock_ += dt;
   if (clock_ > kGrowSeconds + kHoldSeconds + kMeltSeconds) grow(stage);
 
   // Ease out, as a crystal slows down when it gets bigger.
   const float t = clamp01(clock_ / kGrowSeconds);
-  const float reach = kRadius * (1.0f - (1.0f - t) * (1.0f - t)) + 0.1f * t;
+  const float reach = kRadius * (1.0f - (1.0f - t) * (1.0f - t)) + kFront * t;
   const float melt = smooth((clock_ - kGrowSeconds - kHoldSeconds) / kMeltSeconds);
 
+  // Sparkles swell and fade. One that appears within a single frame reads as flicker.
   const float dim = std::exp2(-dt / 0.12f);
-  for (float& level : glitter_) level *= dim;
-  if (stage.random.between(0.0f, 1.0f) < dt * 14.0f) glitter_[stage.random.below(kLedCount)] = 1.0f;
+  const float follow = 1.0f - std::exp2(-dt / 0.045f);
+  if (stage.random.between(0.0f, 1.0f) < dt * 14.0f) sparks_[stage.random.below(kLedCount)] = 1.8f;
 
   for (int i = 0; i < kLedCount; i++) {
+    sparks_[i] *= dim;
+    glitter_[i] += (sparks_[i] - glitter_[i]) * follow;
+    const float glitter = clamp01(glitter_[i]);
+
     const float distance = fromHub_.led(i);
-    Color color = kNight * 0.85f;
+    // The sky sparkles under the ice too, so a sparkle carries on when the edge passes it or the flake melts.
+    const Color sky = mix(kNight * 0.85f, kSnow, glitter * 0.5f);
+    Color color = sky;
     if (distance < kRadius && distance < reach) {
       const int step = std::min(static_cast<int>(distance / kRadius * kSteps), kSteps - 1);
       const Color ice = mix(Color(0.1f, 0.45f, 1.0f), kSnow, pattern_[step]) * pattern_[step];
-      const float edge = clamp01(1.0f - (reach - distance) / 0.15f) * (1.0f - t);
-      color = mix(ice, palette::kWhite, std::max(edge, glitter_[i]));
-      color = mix(color, kNight * 0.85f, melt);
-    } else {
-      color = mix(color, kSnow, glitter_[i] * 0.5f);
+      const float edge = clamp01(1.0f - (reach - distance) / 0.3f) * (1.0f - t);
+      color = mix(ice, palette::kWhite, std::max(edge, glitter));
+      const float grown = (reach - distance) / kFront;
+      if (grown < 1.0f) color = mixLight(sky, color, smooth(grown));
+      color = mix(color, sky, melt);
     }
     frame[i] = color;
   }
@@ -327,18 +330,26 @@ void Snowflake::render(Stage& stage, Frame& frame, float dt) {
 void CandyStripes::render(Stage& stage, Frame& frame, float dt) {
   // A whole number of stripes per strip means they line up at every joint.
   constexpr float kStripesPerStrip = 1.0f;
+  constexpr Color kRedStripe = Color(0.9f, 0.0f, 0.0f);
+  constexpr Color kWhiteStripe = Color(0.51f, 0.47f, 0.42f);
   phase_ = fract(phase_ + dt * 0.3f);
   gleam_ = fract(gleam_ + dt / 5.0f);
 
+  // Every strip looks the same. The stripes blend over about three LEDs: they move slowly, and with sharper edges they
+  // would visibly hop from LED to LED.
+  std::array<Color, kLedsPerStrip> stripes;
+  for (int i = 0; i < kLedsPerStrip; i++) {
+    const float along = static_cast<float>(i + 1) / kPitches;
+    stripes[i] = mixLight(kRedStripe, kWhiteStripe, smooth(0.45f + 0.8f * sinTurns(along * kStripesPerStrip - phase_)));
+  }
+
   for (const Strip& strip : stage.layout.strips) {
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(i + 1) / kPitches;
-      const float white = smooth(0.35f + 2.4f * sinTurns(along * kStripesPerStrip - phase_));
       const int led = strip.ledFromTop(i);
       const Point p = stage.layout.leds[led].position;
       // A soft gleam crosses the wall now and then, like light on a wrapper.
       const float gleam = clamp01(1.0f - std::fabs(p.x + p.y * 0.4f - lerp(-5.0f, 5.0f, gleam_)) * 1.2f);
-      frame[led] = mix(Color(0.9f, 0.0f, 0.0f), Color(0.51f, 0.47f, 0.42f), white) * (0.9f + 0.25f * gleam);
+      frame[led] = stripes[i] * (0.9f + 0.25f * gleam);
     }
   }
 }

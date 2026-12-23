@@ -12,6 +12,12 @@ constexpr float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v
 
 constexpr float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
+/// Ease from 0 to 1 as t does, starting and stopping gently.
+constexpr float smooth(float t) {
+  t = clamp01(t);
+  return t * t * (3.0f - 2.0f * t);
+}
+
 /// std::floor() for values that fit in an int. The ESP32 compiler turns the standard one into a slow library call.
 constexpr float fastFloor(float v) {
   const float truncated = static_cast<float>(static_cast<int>(v));

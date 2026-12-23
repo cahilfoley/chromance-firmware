@@ -182,6 +182,40 @@ void test_sharp_pulse_traces_one_face() {
   }
 }
 
+void test_pulse_tip_overlaps_leds() {
+  // With one LED brightening at a time, pulses hopped from LED to LED on the wall instead of gliding.
+  const Layout layout;
+  Random random(1);
+  Stage stage{layout, random};
+  const auto before = std::make_unique<Frame>();
+  const auto after = std::make_unique<Frame>();
+  PulseField pulses;
+  PulseStyle style;
+  style.color = Color(0.9f, 0.0f, 0.0f);
+  style.steering = Steering::SharpLeft;
+  pulses.launch(layout, kHubNode, Direction::Up, style);
+  for (int f = 0; f < 800; f++) {  // 1.6 of its 2 seconds, across several nodes
+    pulses.advance(stage, *after, 0.002f);
+    int rising = 0;
+    for (int i = 0; i < kLedCount; i++) rising += (*after)[i].r > (*before)[i].r;
+    if (f > 50) TEST_ASSERT_GREATER_OR_EQUAL(2, rising);
+    *before = *after;
+  }
+}
+
+void test_soft_front_fills_leds_completely() {
+  // However the front moves and however its softness changes, LEDs it has fully passed end up at exactly the full colour.
+  const Layout layout;
+  const auto frame = std::make_unique<Frame>();
+  SoftFront front = {0.0f, 7.0f};
+  while (front.position < 20.0f) {
+    const SoftFront next = {front.position + 0.13f, std::max(2.5f, front.softness - 0.04f)};
+    paintSoftSpan(*frame, layout.strips[0], layout.strips[0].topNode, front, next, Color(0.8f, 0.0f, 0.0f));
+    front = next;
+  }
+  for (int i = 0; i < kLedsPerStrip; i++) TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, (*frame)[layout.strips[0].ledFromTop(i)].r);
+}
+
 void test_pulse_field_survives_overload() {
   const Layout layout;
   Random random(3);
@@ -206,6 +240,21 @@ void test_every_animation_draws() {
       lit = !isDark(*renderer);
     }
     TEST_ASSERT_TRUE_MESSAGE(lit, kAnimationNames[id]);
+  }
+}
+
+void test_moving_edges_are_soft() {
+  // No LED may jump by more than a tenth of its full light within one frame. Snowflake's rings used to appear at once.
+  for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes}) {
+    const auto renderer = std::make_unique<Renderer>(42);
+    auto last = renderer->pixels();
+    int biggest = 0;
+    for (int f = 0; f < 6000; f++) {
+      renderer->render(sceneFor(id), 0.002f);
+      for (int i = 0; i < kLedCount; i++) biggest = std::max(biggest, renderer->pixels()[i].r - last[i].r);
+      last = renderer->pixels();
+    }
+    TEST_ASSERT_LESS_THAN_MESSAGE(6554, biggest, animationName(id));
   }
 }
 
@@ -497,8 +546,11 @@ int main() {
   RUN_TEST(test_rainbow_wraps_smoothly);
   RUN_TEST(test_pulse_leaves_same_light_at_any_frame_rate);
   RUN_TEST(test_sharp_pulse_traces_one_face);
+  RUN_TEST(test_pulse_tip_overlaps_leds);
+  RUN_TEST(test_soft_front_fills_leds_completely);
   RUN_TEST(test_pulse_field_survives_overload);
   RUN_TEST(test_every_animation_draws);
+  RUN_TEST(test_moving_edges_are_soft);
   RUN_TEST(test_waves_stay_lit_when_left_on);
   RUN_TEST(test_power_off_and_on_restores_reading_mode);
   RUN_TEST(test_still_picture_is_not_resent);

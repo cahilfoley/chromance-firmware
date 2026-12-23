@@ -1,6 +1,7 @@
 #include "chromance/strip_graph.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace chromance {
 
@@ -29,6 +30,20 @@ void paintSpan(Frame& frame, const Strip& strip, int node, float from, float to,
     const float centre = static_cast<float>(k);
     const float coverage = std::min(to, centre + 0.5f) - std::max(from, centre - 0.5f);
     if (coverage > 0.0f) frame.add(ledFrom(strip, node, k - 1), color * coverage);
+  }
+}
+
+void paintSoftSpan(Frame& frame, const Strip& strip, int node, SoftFront from, SoftFront to, const Color& color) {
+  // The square root cancels the squaring in Renderer, so the light itself rises along the smooth curve.
+  const auto filled = [](const SoftFront& front, float led) {
+    const float t = clamp01((front.position - led) / front.softness);
+    return t * std::sqrt(3.0f - 2.0f * t);
+  };
+  const int first = std::max(1, static_cast<int>(from.position - from.softness));
+  const int last = std::min(kLedsPerStrip, static_cast<int>(to.position));
+  for (int k = first; k <= last; k++) {
+    const float gain = filled(to, static_cast<float>(k)) - filled(from, static_cast<float>(k));
+    if (gain > 0.0f) frame.add(ledFrom(strip, node, k - 1), color * gain);
   }
 }
 

@@ -40,6 +40,7 @@ bool PulseField::launch(const Layout& layout, int node, Direction direction, con
   slot->age = 0.0f;
   slot->position = 0.0f;
   slot->strip = layout.nodes[node].strip(direction);
+  slot->lastStrip = Node::kNoStrip;
   slot->heading = direction;
   slot->active = true;
   return true;
@@ -66,8 +67,18 @@ void PulseField::move(Pulse& pulse, Stage& stage, Frame& frame, float dt) {
     const float remaining = 1.0f - age / pulse.style.seconds;
     return pulse.style.strips * kPitches * (1.0f - remaining * remaining);
   };
+  // Like motion blur, the faster a pulse goes the further its tip reaches. It never gets so short that slow pulses hop
+  // from LED to LED, nor longer than a strip.
+  const auto softnessAt = [&pulse](float age) {
+    constexpr float kShortest = 2.5f;       // pitches
+    constexpr float kBlurSeconds = 0.06f;
+    const float pitchesPerSecond = 2.0f * pulse.style.strips * kPitches / pulse.style.seconds * (1.0f - age / pulse.style.seconds);
+    return std::min(kShortest + kBlurSeconds * pitchesPerSecond, 10.0f);
+  };
   const float before = travelled(pulse.age);
+  float softness = softnessAt(pulse.age);
   pulse.age = std::min(pulse.age + dt, pulse.style.seconds);
+  const float newSoftness = softnessAt(pulse.age);
   float distance = travelled(pulse.age) - before;
   const Color color = pulse.style.color * (1.0f - pulse.age / pulse.style.seconds);
 
@@ -75,13 +86,22 @@ void PulseField::move(Pulse& pulse, Stage& stage, Frame& frame, float dt) {
     const Strip& strip = stage.layout.strips[pulse.strip];
     const int origin = pointsUp(pulse.heading) ? strip.bottomNode : strip.topNode;
     const float step = std::min(distance, kPitches - pulse.position);
-    paintSpan(frame, strip, origin, pulse.position, pulse.position + step, color);
+    const SoftFront from = {pulse.position, softness};
+    const SoftFront to = {pulse.position + step, newSoftness};
+    paintSoftSpan(frame, strip, origin, from, to, color);
+    if (pulse.lastStrip != Node::kNoStrip && from.position < from.softness) {
+      paintSoftSpan(frame, stage.layout.strips[pulse.lastStrip], pulse.lastOrigin,
+                    {kPitches + from.position, from.softness}, {kPitches + to.position, to.softness}, color);
+    }
+    softness = newSoftness;
     pulse.position += step;
     distance -= step;
     if (pulse.position < kPitches) break;
 
     const Node& node = stage.layout.nodes[otherEnd(strip, origin)];
     pulse.heading = chooseExit(node, pulse.heading, pulse.style.steering, stage.random);
+    pulse.lastStrip = pulse.strip;
+    pulse.lastOrigin = static_cast<int8_t>(origin);
     pulse.strip = node.strip(pulse.heading);
     pulse.position = 0.0f;
   }

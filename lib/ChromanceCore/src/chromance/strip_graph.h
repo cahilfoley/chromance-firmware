@@ -28,6 +28,17 @@ int8_t randomWayDown(Stage& stage, int node);
 /// proportion to how much of it is covered, so movement is smooth and leaves the same light at any frame rate.
 void paintSpan(Frame& frame, const Strip& strip, int node, float from, float to, const Color& color);
 
+/// The front of something moving along a strip, in pitches from a node. LEDs start to glow as the front reaches them and
+/// are full once it is `softness` further on, so several are always brightening together.
+struct SoftFront {
+  float position;
+  float softness;
+};
+
+/// Like paintSpan(), but with a soft front, which glides instead of hopping from LED to LED. The softness may change on
+/// the way. Positions may lie past the end of the strip, to finish the LEDs a front has just left behind.
+void paintSoftSpan(Frame& frame, const Strip& strip, int node, SoftFront from, SoftFront to, const Color& color);
+
 /// Distance along the strips, in strip lengths, from a starting node to everywhere else.
 class DistanceField {
  public:
