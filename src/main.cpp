@@ -1,181 +1,84 @@
+// Chromance firmware.
+//
+//   core 0: controller.cpp decides what to show (Home Assistant, button, clock, automatic cycle)
+//   core 1: loop() below draws it, as fast as the LEDs can be updated
+//
+// The two sides share nothing but scene_link.h. Layout and animations are in lib/ChromanceCore, which has no Arduino
+// code in it, so the tests and the browser simulator run exactly the same animations as the wall.
+
 #include <Arduino.h>
-#include <OneButton.h>
+#include <chromance/renderer.h>
+#include <sys/time.h>
 
-#include "StateManager.h"
-#include "background.h"
-#include "config.h"
-#include "secrets.h"
+#include "clock_time.h"
+#include "controller.h"
+#include "led_output.h"
+#include "rollback.h"
+#include "scene_link.h"
 
-#if defined(ENABLE_TIME_MANAGER) || defined(ENABLE_OTA) || defined(ENABLE_HOME_ASSISTANT)
-#include <WiFiManager.h>
-#endif
+namespace {
 
-#ifdef ENABLE_LEDS
-#include <FastLED.h>
+/// Resend an unchanged picture this often, in case electrical noise has corrupted an LED.
+constexpr uint32_t kRefreshMicros = 1000000;
 
-// Include all required animations
-#include "animation/CubePulses.h"
-#include "animation/FlatRainbow.h"
-#include "animation/RainbowWave.h"
-#include "animation/RandomPulses.h"
-#include "animation/ReadingMode.h"
-#include "animation/StarTwinkle.h"
-#include "animation/StarburstPulses.h"
-#include "animation/base/Ripple.h"
-#include "system/Graph.h"
-#endif
+chromance::Renderer& renderer() {
+  // Built on first use, once the hardware random number generator is available.
+  static chromance::Renderer instance(esp_random());
+  return instance;
+}
 
-#ifdef ENABLE_OTA
-#include <OTAManager.h>
-#endif
-
-#ifdef ENABLE_TIME_MANAGER
-void goToSleep() {
-  int sleepSeconds =
-      max(min(abs(stateManager.sleepTimeSeconds), 60 * 60), 30);  // Cap sleep time between 30 secs and 1 hour
-  Serial.print("Going to sleep for ");
-  Serial.print(sleepSeconds);
-  Serial.println(" seconds");
-#ifdef ENABLE_SCREEN
-  displayManager.showMessage("Sleeping...");
-#endif
-
-  wifiManager.disconnect();
-#ifdef ENABLE_LEDS
-  FastLED.clear(true);
-  FastLED.show();
-#endif
-  Serial.flush();
-
-  // Enable the boot button to wake up the device instead of the timer
-  esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
-  // Good night
-  esp_deep_sleep((u64_t)sleepSeconds * (u64_t)US_TO_S_FACTOR);
+#ifdef CHROMANCE_PROFILE
+/// Print the frame rate and the split between drawing and sending, once a second.
+void profile(uint32_t drawMicros, uint32_t sendMicros) {
+  static uint32_t frames = 0, draw = 0, send = 0, since = millis();
+  frames++;
+  draw += drawMicros;
+  send += sendMicros;
+  if (millis() - since < 1000) return;
+  Serial.printf("[Profile] %u fps, draw %u us, send %u us\n", frames, draw / frames, send / frames);
+  frames = draw = send = 0;
+  since = millis();
 }
 #endif
 
-// A reference to the background thread
-TaskHandle_t backgroundTask;
+}  // namespace
 
 void setup() {
-  disableCore0WDT();
-  disableCore1WDT();
-
   Serial.begin(115200);
-
-#ifdef ENABLE_LEDS
-  FastLED.addLeds<APA102HD, 13, 12, BGR>(leds, channelOffsets[0], lengths[0]).setRgbw(RgbwDefault());
-  FastLED.addLeds<APA102HD, 14, 27, BGR>(leds, channelOffsets[1], lengths[1]).setRgbw(RgbwDefault());
-  FastLED.addLeds<APA102HD, 26, 25, BGR>(leds, channelOffsets[2], lengths[2]).setRgbw(RgbwDefault());
-  FastLED.addLeds<APA102HD, 33, 32, BGR>(leds, channelOffsets[3], lengths[3]).setRgbw(RgbwDefault());
-  FastLED.clear();
-#endif
-
-#ifdef WAIT_FOR_SERIAL
-  while (!Serial) {
-    ;  // wait for serial port to connect. Needed for native USB port only
-  }
-#endif
-
-#if defined(ENABLE_TIME_MANAGER) || defined(ENABLE_OTA) || defined(ENABLE_HOME_ASSISTANT)
-  wifiManager.setup(wifiSSID, wifiPassword);
-#endif
-
-#ifdef ENABLE_HOME_ASSISTANT
-  haManager.setup(mqttBroker, mqttPort, mqttUsername, mqttPassword);
-#endif
-
-#ifdef ENABLE_OTA
-  otaManager.setup();
-#endif
-
-#ifdef DEVELOPMENT_BUILD
-  Serial.println("*** DEVELOPMENT BUILD ***");
-  Serial.println("Development build provides enhanced debugging information");
-  Serial.print("Free heap: ");
-  Serial.println(ESP.getFreeHeap());
-  Serial.print("Available animations: ");
-  Serial.println(ANIMATION_COUNT);
-#else
-  Serial.println("*** LET'S GOOOOO ***");
-#endif
-
-  xTaskCreatePinnedToCore(backgroundLoop, "backgroundLoop", 10000, NULL, 1, &backgroundTask, 0);
-
-  stateManager.lastAnimationChange = millis();
+  rollback::begin();
+  led_output::begin();
+  controller::start();
 }
 
 void loop() {
-#ifdef ENABLE_BENCHMARK
-  unsigned long benchmark = millis();
-#endif
+  static uint32_t lastFrame = micros();
+  static uint32_t lastSent = 0;
 
-#ifdef ENABLE_TIME_MANAGER
-  if (stateManager.canSleep) {
-    goToSleep();
+  const uint32_t now = micros();
+  const float dt = static_cast<float>(now - lastFrame) * 1e-6f;
+  lastFrame = now;
+
+  tm local;
+  if (clock_time::read(local)) {
+    timeval precise;
+    gettimeofday(&precise, nullptr);
+    const int whole = (local.tm_hour * 60 + local.tm_min) * 60 + local.tm_sec;
+    renderer().setTimeOfDay(static_cast<float>(whole) + static_cast<float>(precise.tv_usec) * 1e-6f);
   }
-#endif
 
-#ifdef ENABLE_HOME_ASSISTANT
-  haManager.loop();
-#endif
+  const bool changed = renderer().render(scene_link::read(), dt);
+  const uint32_t drawn = micros();
 
-#ifdef ENABLE_OTA
-  otaManager.handle();
-#endif
-
-#ifdef ENABLE_LEDS
-  if (stateManager.enabled) {
-    auto animation = stateManager.animation;
-
-    // Track the last brightness to detect changes
-    static byte lastBrightness = stateManager.brightness;
-    bool brightnessChanged = (lastBrightness != stateManager.brightness);
-    lastBrightness = stateManager.brightness;
-
-#ifdef DEVELOPMENT_BUILD
-    // In development mode, add some basic performance monitoring
-    unsigned long renderStart = millis();
-#endif
-
-    animation->preRender(leds);
-    bool needsUpdate = animation->render(leds);
-
-    // Update LEDs if animation needs update OR if brightness has changed
-    if (needsUpdate || brightnessChanged) {
-      FastLED.setBrightness(animation->adjustBrightness(stateManager.brightness));
-      FastLED.show();
-
-#ifdef DEVELOPMENT_BUILD
-      if (brightnessChanged && !needsUpdate) {
-        Serial.println("Updating LEDs due to brightness change only");
-      }
-#endif
-    }
-
-    animation->postRender(leds);
-
-#ifdef DEVELOPMENT_BUILD
-    // Only log timing in development builds
-    unsigned long renderTime = millis() - renderStart;
-    // Log render time every second to avoid flooding Serial
-    static unsigned long lastRenderLog = 0;
-    if (millis() - lastRenderLog > 1000) {
-      Serial.print("Animation render time (ms): ");
-      Serial.println(renderTime);
-      Serial.print("Current animation: ");
-      Serial.println(animation->name);
-      lastRenderLog = millis();
-    }
-#endif
+  if (changed || now - lastSent >= kRefreshMicros) {
+    lastSent = now;
+    led_output::show(renderer().pixels(), renderer().brightness());
   } else {
-    FastLED.clear(true);
-    delay(50);
+    delay(5);  // a still picture doesn't need hundreds of checks a second
   }
-#endif
 
-#ifdef ENABLE_BENCHMARK
-  Serial.print("Benchmark: ");
-  Serial.println(millis() - benchmark);
+#ifdef CHROMANCE_PROFILE
+  profile(drawn - now, micros() - drawn);
+#else
+  (void)drawn;
 #endif
 }

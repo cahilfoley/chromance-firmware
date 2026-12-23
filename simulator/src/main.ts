@@ -1,159 +1,85 @@
-import { RGB, TOTAL_LEDS, rgb } from './types'
+import wasmUrl from './generated/chromance.wasm?url'
 import { Renderer } from './renderer'
-import {
-  Animation,
-  ChristmasSparkle,
-  CandyCanePulses,
-  FestiveWave,
-  RandomPulses,
-  RainbowWave,
-  CubePulses,
-  StarburstPulses,
-  FlatRainbow,
-  StarTwinkle,
-  ReadingMode,
-} from './animations'
+import { Wall, type AnimationInfo } from './wall'
 
-// Initialize LED buffer
-const leds: RGB[] = Array.from({ length: TOTAL_LEDS }, () => rgb(0, 0, 0))
-
-// Initialize renderer
-const canvas = document.getElementById('canvas') as HTMLCanvasElement
-const renderer = new Renderer(canvas)
-
-// Initialize animations
-const animations: Record<string, Animation> = {
-  // Christmas animations
-  christmasSparkle: new ChristmasSparkle(),
-  candyCanePulses: new CandyCanePulses(),
-  festiveWave: new FestiveWave(),
-  // Regular animations
-  randomPulses: new RandomPulses(),
-  rainbowWave: new RainbowWave(),
-  cubePulses: new CubePulses(),
-  starburstPulses: new StarburstPulses(),
-  flatRainbow: new FlatRainbow(),
-  starTwinkle: new StarTwinkle(),
-  readingMode: new ReadingMode(),
+function element<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id)
+  if (!found) throw new Error(`Missing element #${id}`)
+  return found as T
 }
 
-// Read initial animation from URL query parameter
-function getInitialAnimation(): string {
-  const params = new URLSearchParams(window.location.search)
-  const animParam = params.get('animation')
-  if (animParam && animations[animParam]) {
-    return animParam
+const wall = await Wall.load(await (await fetch(wasmUrl)).arrayBuffer())
+const renderer = new Renderer(element<HTMLCanvasElement>('canvas'), wall)
+element('ledCount').textContent = String(wall.leds.length)
+
+// Animation buttons, holiday ones first. The keys 1-9 and 0 pick the first ten.
+const ordered = [...wall.animations].sort((a, b) => Number(b.festive) - Number(a.festive))
+const buttons = new Map<AnimationInfo, HTMLButtonElement>()
+
+ordered.forEach((animation, position) => {
+  const button = document.createElement('button')
+  button.className = 'anim-btn'
+  if (position < 10) {
+    const key = document.createElement('span')
+    key.className = 'btn-key'
+    key.textContent = String((position + 1) % 10)
+    button.append(key)
   }
-  return 'christmasSparkle'
-}
+  const label = document.createElement('span')
+  label.className = 'btn-text'
+  label.textContent = animation.name.replace(/^Christmas | (Pulses|Wave|Mode)$/g, '')
+  button.title = animation.name
+  button.append(label)
+  button.addEventListener('click', () => select(animation))
+  element(animation.festive ? 'holidayAnimations' : 'effectAnimations').append(button)
+  buttons.set(animation, button)
+})
 
-// Update URL query parameter when animation changes
-function updateUrlParam(animationName: string): void {
+function select(animation: AnimationInfo): void {
+  wall.choose(animation)
+  element('animationName').textContent = animation.name
+  for (const [other, button] of buttons) button.classList.toggle('active', other === animation)
+
   const url = new URL(window.location.href)
-  url.searchParams.set('animation', animationName)
-  window.history.replaceState({}, '', url.toString())
+  url.searchParams.set('animation', animation.key)
+  window.history.replaceState({}, '', url)
 }
 
-const initialAnimationName = getInitialAnimation()
-let currentAnimation: Animation = animations[initialAnimationName]
-currentAnimation.activate()
+document.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || !/^[0-9]$/.test(event.key)) return
+  const animation = ordered[(Number(event.key) + 9) % 10]
+  if (animation) select(animation)
+})
 
-// FPS tracking
-let frameCount = 0
-let lastFpsUpdate = performance.now()
-const fpsElement = document.getElementById('fps')!
-const animationNameElement = document.getElementById('animationName')!
-const brightnessValueElement = document.getElementById('brightnessValue')
-
-// Animation loop
-function animate(): void {
-  // Render current animation
-  currentAnimation.render(leds)
-
-  // Draw to canvas
-  renderer.render(leds)
-
-  // Update FPS counter
-  frameCount++
-  const now = performance.now()
-  if (now - lastFpsUpdate > 1000) {
-    fpsElement.textContent = `${frameCount} fps`
-    frameCount = 0
-    lastFpsUpdate = now
+function slider(id: string, apply: (fraction: number) => void): void {
+  const input = element<HTMLInputElement>(id)
+  const update = () => {
+    apply(Number(input.value) / 100)
+    element(`${id}Value`).textContent = input.value
   }
+  input.addEventListener('input', update)
+  update()
+}
+slider('brightness', (fraction) => (renderer.brightness = fraction))
+slider('room', (fraction) => (renderer.room = fraction))
 
+const requested = new URLSearchParams(window.location.search).get('animation')
+select(wall.animations.find((animation) => animation.key === requested) ?? ordered[0])
+
+let lastFrame = performance.now()
+let framesSince = lastFrame
+let frames = 0
+
+function animate(now: number): void {
+  renderer.render(wall.render((now - lastFrame) / 1000))
+  lastFrame = now
+
+  frames++
+  if (now - framesSince > 1000) {
+    element('fps').textContent = `${frames} fps`
+    frames = 0
+    framesSince = now
+  }
   requestAnimationFrame(animate)
 }
-
-// Set up controls
-document.querySelectorAll('[data-animation]').forEach((button) => {
-  button.addEventListener('click', () => {
-    const animationName = (button as HTMLElement).dataset.animation!
-    const animation = animations[animationName]
-    if (animation) {
-      // Clear LEDs when switching
-      for (let i = 0; i < TOTAL_LEDS; i++) {
-        leds[i] = rgb(0, 0, 0)
-      }
-
-      currentAnimation = animation
-      currentAnimation.activate()
-
-      // Update button states
-      document.querySelectorAll('[data-animation]').forEach((b) => b.classList.remove('active'))
-      button.classList.add('active')
-
-      // Update animation name display
-      animationNameElement.textContent = currentAnimation.name
-
-      // Sync to URL
-      updateUrlParam(animationName)
-    }
-  })
-})
-
-// Set initial button state based on URL parameter
-const initialButton = document.querySelector(`[data-animation="${initialAnimationName}"]`)
-if (initialButton) {
-  document.querySelectorAll('[data-animation]').forEach((b) => b.classList.remove('active'))
-  initialButton.classList.add('active')
-}
-
-// Update initial animation name display
-animationNameElement.textContent = currentAnimation.name
-
-// Keyboard shortcuts for animation switching
-const animationKeys: Record<string, string> = {
-  '1': 'christmasSparkle',
-  '2': 'candyCanePulses',
-  '3': 'festiveWave',
-  '4': 'randomPulses',
-  '5': 'rainbowWave',
-  '6': 'cubePulses',
-  '7': 'starburstPulses',
-  '8': 'flatRainbow',
-  '9': 'starTwinkle',
-  '0': 'readingMode',
-}
-
-document.addEventListener('keydown', (e) => {
-  const animName = animationKeys[e.key]
-  if (animName) {
-    const button = document.querySelector(`[data-animation="${animName}"]`) as HTMLElement
-    button?.click()
-  }
-})
-
-// Brightness control
-const brightnessInput = document.getElementById('brightness') as HTMLInputElement
-brightnessInput.addEventListener('input', () => {
-  const value = parseInt(brightnessInput.value)
-  renderer.setBrightness(value)
-  if (brightnessValueElement) brightnessValueElement.textContent = String(value)
-})
-
-// Update initial animation name
-animationNameElement.textContent = currentAnimation.name
-
-// Start animation loop
-animate()
+requestAnimationFrame(animate)

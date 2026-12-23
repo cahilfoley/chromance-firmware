@@ -5,5 +5,6 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
+    target: 'es2022', // top-level await
   },
 })

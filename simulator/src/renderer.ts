@@ -1,293 +1,302 @@
-import { RGB, TOTAL_LEDS } from './types'
-import { graph } from './graph'
-import { Application, Container, Graphics, BlurFilter } from 'pixi.js'
+import { BOUNCE, EXPOSURE, JOINT_RADIUS, LED_GAMMA, MARGIN, REACH, STANDOFF, TUBE_HALF_WIDTH } from './look'
+import type { Point, Wall } from './wall'
+
+// How the picture is made. All light is linear until the last step, so colours mix the way real light does.
+//   1. Add up the light that each LED throws on the wall, into a floating point texture.
+//   2. Light the wall with that plus the room, then convert to screen colours the way a camera would.
+//   3. Draw the tubes on top. The LEDs face the wall, so tubes are silhouettes that catch a little light at the edges.
+
+const PIXELS_PER_STRIP = 125
+
+const LED_VERTEX = `#version 300 es
+layout(location = 0) in vec2 corner;
+layout(location = 1) in vec2 position;
+layout(location = 2) in vec3 color;
+uniform vec2 scale;
+uniform float brightness;
+out vec2 offset;
+flat out vec3 light;
+void main() {
+  offset = corner * float(${REACH});
+  light = pow(color, vec3(${LED_GAMMA})) * brightness;
+  gl_Position = vec4((position + offset) * scale, 0.0, 1.0);
+}`
+
+const LED_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 offset;
+flat in vec3 light;
+out vec4 result;
+void main() {
+  // A flat emitter facing a flat wall: brightness falls with the fourth power of the cosine of the angle.
+  float squared = dot(offset, offset);
+  float cosine2 = 1.0 / (1.0 + squared / float(${STANDOFF * STANDOFF}));
+  float direct = cosine2 * cosine2;
+  // Light that has bounced around between wall and tube spreads much wider.
+  float bounced = ${BOUNCE} / (1.0 + squared * 12.0);
+  float window = max(0.0, 1.0 - squared / float(${REACH * REACH}));
+  result = vec4(light * (direct + bounced) * window * window, 1.0);
+}`
+
+const SCREEN_COLOR = `
+vec3 toScreen(vec3 light) {
+  // Very bright light bleeds into the other channels, as it does in an eye or a camera.
+  float peak = max(light.r, max(light.g, light.b));
+  light = mix(light, vec3(peak), 0.22 * smoothstep(0.8, 5.0, peak));
+  light = 1.0 - exp(-light);
+  return mix(12.92 * light, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, light));
+}`
+
+const WALL_VERTEX = `#version 300 es
+layout(location = 0) in vec2 corner;
+out vec2 uv;
+void main() {
+  uv = corner * 0.5 + 0.5;
+  gl_Position = vec4(corner, 0.0, 1.0);
+}`
+
+const WALL_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D lightMap;
+uniform float room;
+uniform vec2 size;
+out vec4 result;
+${SCREEN_COLOR}
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  vec2 p = uv * size;
+  float roller = noise(p * 55.0) * 0.6 + noise(p * 120.0) * 0.4;  // faint paint roller texture
+  vec3 paint = vec3(0.72, 0.70, 0.66) * (0.95 + 0.08 * roller);
+  float lamp = room * (1.15 - 0.5 * length(uv - vec2(0.5, 0.7)));
+  vec3 color = toScreen(paint * (vec3(1.0, 0.94, 0.86) * lamp + texture(lightMap, uv).rgb));
+  // A touch of noise hides the banding that slow dark gradients would show on an 8-bit screen.
+  result = vec4(color + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+}`
+
+const TUBE_VERTEX = `#version 300 es
+layout(location = 0) in vec2 position;
+layout(location = 1) in float across;
+uniform vec2 scale;
+out float side;
+out vec2 uv;
+void main() {
+  side = across;
+  gl_Position = vec4(position * scale, 0.0, 1.0);
+  uv = gl_Position.xy * 0.5 + 0.5;
+}`
+
+const TUBE_FRAGMENT = `#version 300 es
+precision highp float;
+in float side;
+in vec2 uv;
+uniform sampler2D lightMap;
+uniform float room;
+out vec4 result;
+${SCREEN_COLOR}
+void main() {
+  float edge = side * side;
+  vec3 wallGlow = texture(lightMap, uv).rgb;
+  result = vec4(toScreen(vec3(0.035) * room * (1.5 - edge) + wallGlow * 0.05 * edge * edge), 1.0);
+}`
+
+type Uniforms = Record<string, WebGLUniformLocation | null>
+interface Program {
+  program: WebGLProgram
+  uniforms: Uniforms
+}
 
 export class Renderer {
-  private canvas: HTMLCanvasElement
+  /** LED brightness, from 0 to 1. */
+  brightness = 1
+  /** Light in the room, from 0 (dark) to 1 (daylight). */
+  room = 0.2
 
-  private ledSize = 2
-  private brightness = 100
+  private readonly gl: WebGL2RenderingContext
+  private readonly led: Program
+  private readonly wall: Program
+  private readonly tube: Program
+  private readonly ledVertices: WebGLVertexArrayObject
+  private readonly tubeVertices: WebGLVertexArrayObject
+  private readonly tubeVertexCount: number
+  private readonly colors: WebGLBuffer
+  private readonly ledCount: number
+  private readonly lightMap: WebGLFramebuffer
+  private readonly lightWidth: number
+  private readonly lightHeight: number
+  private readonly size: [number, number]
 
-  // Layout
-  private frameWidth = 12
-  private ledPositions: { x: number; y: number }[] = []
-  private stripEndpoints: { x1: number; y1: number; x2: number; y2: number }[] = []
-  private nodePositions: { x: number; y: number }[] = []
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    wall: Wall,
+  ) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
+      throw new Error('This simulator needs a browser with WebGL 2 and floating point textures')
+    }
+    this.gl = gl
+    this.ledCount = wall.leds.length
 
-  // Pixi
-  private app: Application
-  private root = new Container()
-  private wallLayer = new Container()
-  private frameLayer = new Container()
-  private glowLayer = new Container()
-  private coreLayer = new Container()
+    const halfWidth = Math.max(...wall.leds.map((led) => Math.abs(led.x))) + MARGIN
+    const halfHeight = Math.max(...wall.leds.map((led) => Math.abs(led.y))) + MARGIN
+    this.size = [2 * halfWidth, 2 * halfHeight]
+    const scale: [number, number] = [1 / halfWidth, -1 / halfHeight]
 
-  private glowBlur = new BlurFilter({ strength: 12, quality: 8 })
+    const width = Math.round(this.size[0] * PIXELS_PER_STRIP)
+    const height = Math.round(this.size[1] * PIXELS_PER_STRIP)
+    const resolution = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
+    canvas.width = Math.round(width * resolution)
+    canvas.height = Math.round(height * resolution)
+    canvas.style.aspectRatio = `${width} / ${height}`
 
-  // LED graphics objects
-  private glowDots: Graphics[] = []
-  private coreDots: Graphics[] = []
+    this.led = this.link(LED_VERTEX, LED_FRAGMENT, ['scale', 'brightness'])
+    this.wall = this.link(WALL_VERTEX, WALL_FRAGMENT, ['lightMap', 'room', 'size'])
+    this.tube = this.link(TUBE_VERTEX, TUBE_FRAGMENT, ['scale', 'lightMap', 'room'])
+    for (const { program, uniforms } of [this.led, this.tube]) {
+      gl.useProgram(program)
+      gl.uniform2f(uniforms.scale, ...scale)
+    }
 
-  // Look tuning (non-physical, "match reality")
-  private wallColor = 0x8a857b
-  private coreRadiusMul = 0.55
-  private glowRadiusMul = 5.5
-  private glowIntensity = 1.6
-  private coreIntensity = 1.0
-  // LED gamma correction: Physical WS2812B LEDs have non-linear response.
-  // Higher gamma compresses mid-tones, making blended colors (like yellow from
-  // red+green) appear less prominent relative to saturated primaries.
-  private gamma = 3.5
+    // One quad per LED, whose first four vertices double as the full-screen quad. Only the colours ever change.
+    this.ledVertices = gl.createVertexArray()!
+    gl.bindVertexArray(this.ledVertices)
+    this.attribute(0, 2, [-1, -1, 1, -1, -1, 1, 1, 1])
+    this.attribute(1, 2, wall.leds.flatMap((led) => [led.x, led.y]))
+    gl.vertexAttribDivisor(1, 1)
+    this.colors = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.colors)
+    gl.bufferData(gl.ARRAY_BUFFER, this.ledCount * 3, gl.DYNAMIC_DRAW)
+    gl.enableVertexAttribArray(2)
+    gl.vertexAttribPointer(2, 3, gl.UNSIGNED_BYTE, true, 0, 0)
+    gl.vertexAttribDivisor(2, 1)
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas
+    this.tubeVertices = gl.createVertexArray()!
+    gl.bindVertexArray(this.tubeVertices)
+    const tubes = tubeTriangles(wall)
+    this.tubeVertexCount = tubes.across.length
+    this.attribute(0, 2, tubes.positions)
+    this.attribute(1, 1, tubes.across)
 
-    // Create Pixi application rendering into the existing canvas
-    this.app = new Application()
-
-    // Async init; we still keep render() callable (it will no-op until ready)
-    void this.app
-      .init({
-        view: this.canvas,
-        antialias: true,
-        backgroundAlpha: 1,
-        // Force higher internal resolution to avoid blocky gradients
-        resolution: Math.max(2, window.devicePixelRatio || 1),
-        autoDensity: true,
-        powerPreference: 'high-performance',
-      })
-      .then(() => {
-        this.app.stage.addChild(this.root)
-        // Layer order: wall -> glow -> core -> frame (frame on top to simulate backward-facing LEDs)
-        this.root.addChild(this.wallLayer)
-        this.root.addChild(this.glowLayer)
-        this.root.addChild(this.coreLayer)
-        this.root.addChild(this.frameLayer)
-
-        // Use screen blending for wall spill to avoid muddy/black halo artifacts.
-        this.glowLayer.blendMode = 'screen' as any
-        this.glowLayer.filters = [this.glowBlur]
-
-        // Core can remain additive (small) or screen; screen is safer visually.
-        this.coreLayer.blendMode = 'screen' as any
-
-        this.calculateLayout()
-        this.rebuildScene()
-      })
+    // Light on a wall is soft, so half resolution is plenty and costs a quarter as much.
+    this.lightWidth = Math.ceil(width / 2)
+    this.lightHeight = Math.ceil(height / 2)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, this.lightWidth, this.lightHeight)
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ]) {
+      gl.texParameteri(gl.TEXTURE_2D, name, value)
+    }
+    this.lightMap = gl.createFramebuffer()!
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lightMap)
+    const texture = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
   }
 
-  setLedSize(size: number): void {
-    this.ledSize = size
-    this.frameWidth = size * 2 + 4
-    this.calculateLayout()
-    this.rebuildScene()
+  render(pixels: Uint8Array): void {
+    const { gl } = this
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lightMap)
+    gl.viewport(0, 0, this.lightWidth, this.lightHeight)
+    gl.clearColor(0, 0, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.useProgram(this.led.program)
+    gl.uniform1f(this.led.uniforms.brightness, this.brightness * EXPOSURE)
+    gl.bindVertexArray(this.ledVertices)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.colors)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pixels)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.ledCount)
+    gl.disable(gl.BLEND)
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height)
+    const room = this.room * this.room // finer control at the dark end
+    gl.useProgram(this.wall.program)
+    gl.uniform1f(this.wall.uniforms.room, room)
+    gl.uniform2f(this.wall.uniforms.size, ...this.size)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+
+    gl.useProgram(this.tube.program)
+    gl.uniform1f(this.tube.uniforms.room, room)
+    gl.bindVertexArray(this.tubeVertices)
+    gl.drawArrays(gl.TRIANGLES, 0, this.tubeVertexCount)
   }
 
-  setBrightness(brightness: number): void {
-    this.brightness = brightness
+  private attribute(location: number, size: number, data: number[]): void {
+    const { gl } = this
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0)
   }
 
-  private calculateLayout(): void {
-    const xSpacing = this.ledSize * 3.5
-    const ySpacing = this.ledSize * 2.0
-
-    let minX = Infinity,
-      minY = Infinity
-    let maxX = -Infinity,
-      maxY = -Infinity
-
-    for (const strip of graph.strips) {
-      for (const led of strip.ledCoordinates) {
-        minX = Math.min(minX, led.x)
-        minY = Math.min(minY, led.y)
-        maxX = Math.max(maxX, led.x)
-        maxY = Math.max(maxY, led.y)
+  private link(vertexSource: string, fragmentSource: string, uniformNames: string[]): Program {
+    const { gl } = this
+    const program = gl.createProgram()!
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertexSource],
+      [gl.FRAGMENT_SHADER, fragmentSource],
+    ] as const) {
+      const shader = gl.createShader(type)!
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader failed to compile')
       }
+      gl.attachShader(program, shader)
     }
-
-    const padding = 60
-    const contentWidth = (maxX - minX) * xSpacing
-    const contentHeight = (maxY - minY) * ySpacing
-
-    const w = Math.max(1, Math.round(contentWidth + padding * 2))
-    const h = Math.max(1, Math.round(contentHeight + padding * 2))
-
-    this.canvas.width = w
-    this.canvas.height = h
-
-    if (this.app.renderer) {
-      this.app.renderer.resize(w, h)
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) ?? 'Shader failed to link')
     }
+    const uniforms: Uniforms = {}
+    for (const name of uniformNames) uniforms[name] = gl.getUniformLocation(program, name)
+    return { program, uniforms }
+  }
+}
 
-    const offsetX = padding - minX * xSpacing
-    const offsetY = padding - minY * ySpacing
+/** Triangles for every tube and hexagonal joint. `across` runs from -1 to 1 over a tube, for shading. */
+function tubeTriangles(wall: Wall): { positions: number[]; across: number[] } {
+  const positions: number[] = []
+  const across: number[] = []
+  const joints = new Map<string, Point>()
 
-    this.ledPositions = new Array(TOTAL_LEDS).fill(null).map(() => ({ x: 0, y: 0 }))
-    for (const strip of graph.strips) {
-      for (const led of strip.ledCoordinates) {
-        this.ledPositions[led.globalIndex] = {
-          x: led.x * xSpacing + offsetX,
-          y: led.y * ySpacing + offsetY,
-        }
-      }
-    }
-
-    this.stripEndpoints = []
-    for (const strip of graph.strips) {
-      const firstLed = strip.ledCoordinates[0]
-      const lastLed = strip.ledCoordinates[strip.ledCoordinates.length - 1]
-      this.stripEndpoints.push({
-        x1: firstLed.x * xSpacing + offsetX,
-        y1: firstLed.y * ySpacing + offsetY,
-        x2: lastLed.x * xSpacing + offsetX,
-        y2: lastLed.y * ySpacing + offsetY,
-      })
-    }
-
-    this.nodePositions = []
-    for (const node of graph.nodes) {
-      this.nodePositions.push({
-        x: node.x * xSpacing + offsetX,
-        y: node.y * ySpacing + offsetY,
-      })
-    }
+  for (const { from, to } of wall.strips) {
+    // Strips are one unit long, so the difference between the ends is already a unit vector.
+    const nx = -(to.y - from.y) * TUBE_HALF_WIDTH
+    const ny = (to.x - from.x) * TUBE_HALF_WIDTH
+    const a = [from.x + nx, from.y + ny]
+    const b = [from.x - nx, from.y - ny]
+    const c = [to.x + nx, to.y + ny]
+    const d = [to.x - nx, to.y - ny]
+    positions.push(...a, ...b, ...c, ...b, ...d, ...c)
+    across.push(1, -1, 1, -1, -1, 1)
+    for (const node of [from, to]) joints.set(`${node.x.toFixed(3)},${node.y.toFixed(3)}`, node)
   }
 
-  private rebuildScene(): void {
-    if (!this.app.stage) return
-
-    // Clear layers
-    this.wallLayer.removeChildren()
-    this.frameLayer.removeChildren()
-    this.glowLayer.removeChildren()
-    this.coreLayer.removeChildren()
-
-    // Wall
-    const wall = new Graphics()
-    wall.rect(0, 0, this.canvas.width, this.canvas.height)
-    wall.fill(this.wallColor)
-    this.wallLayer.addChild(wall)
-
-    // Frame tubes
-    const frame = new Graphics()
-    frame.setStrokeStyle({ width: this.frameWidth, color: 0x1a1a1a, cap: 'round' })
-    for (const endpoint of this.stripEndpoints) {
-      frame.moveTo(endpoint.x1, endpoint.y1)
-      frame.lineTo(endpoint.x2, endpoint.y2)
+  for (const { x, y } of joints.values()) {
+    for (let i = 0; i < 6; i++) {
+      const start = (Math.PI / 3) * i
+      const end = start + Math.PI / 3
+      positions.push(x, y)
+      positions.push(x + JOINT_RADIUS * Math.cos(start), y + JOINT_RADIUS * Math.sin(start))
+      positions.push(x + JOINT_RADIUS * Math.cos(end), y + JOINT_RADIUS * Math.sin(end))
+      across.push(0, 1, 1)
     }
-    frame.stroke()
-
-    // Node joints
-    frame.fill(0x1a1a1a)
-    for (const pos of this.nodePositions) {
-      const hexRadius = Math.max(this.frameWidth * 1.4, this.ledSize * 5)
-      frame.poly(
-        Array.from({ length: 6 }, (_, j) => {
-          const angle = (Math.PI / 3) * j
-          return {
-            x: pos.x + hexRadius * Math.cos(angle),
-            y: pos.y + hexRadius * Math.sin(angle),
-          }
-        })
-      )
-    }
-    frame.fill()
-
-    this.frameLayer.addChild(frame)
-
-    // LEDs
-    this.glowDots = new Array(TOTAL_LEDS)
-    this.coreDots = new Array(TOTAL_LEDS)
-
-    const baseGlowRadius = Math.max(1, this.ledSize * this.glowRadiusMul)
-    const baseCoreRadius = Math.max(1, this.ledSize * this.coreRadiusMul)
-
-    for (let i = 0; i < TOTAL_LEDS; i++) {
-      const p = this.ledPositions[i]
-
-      const glow = new Graphics()
-      glow.circle(0, 0, baseGlowRadius)
-      glow.fill(0xffffff)
-      glow.x = p.x
-      glow.y = p.y
-      glow.alpha = 0
-      this.glowLayer.addChild(glow)
-      this.glowDots[i] = glow
-
-      const core = new Graphics()
-      core.circle(0, 0, baseCoreRadius)
-      core.fill(0xffffff)
-      core.x = p.x
-      core.y = p.y
-      core.alpha = 0
-      this.coreLayer.addChild(core)
-      this.coreDots[i] = core
-    }
-
-    // Blur strength scales with ledSize - higher blur makes edges taper off more
-    this.glowBlur.strength = Math.max(20, this.ledSize * 14)
-    this.glowBlur.quality = Math.max(8, Math.round((window.devicePixelRatio || 1) * 6))
   }
-
-  private encodeChannel(v: number): number {
-    // Apply gamma to simulate physical LED response curve.
-    // This compresses mid-tones, making blended colors appear less prominent.
-    const n = Math.max(0, Math.min(1, v / 255))
-    return Math.round(Math.pow(n, this.gamma) * 255)
-  }
-
-  render(leds: RGB[]): void {
-    if (!this.glowDots.length || !this.coreDots.length) return
-
-    const brightnessScale = this.brightness / 100
-
-    for (let i = 0; i < TOTAL_LEDS; i++) {
-      const c = leds[i]
-
-      const r = this.encodeChannel(c.r * brightnessScale)
-      const g = this.encodeChannel(c.g * brightnessScale)
-      const b = this.encodeChannel(c.b * brightnessScale)
-
-      const maxc = Math.max(r, g, b)
-      if (maxc <= 0) {
-        this.glowDots[i].alpha = 0
-        this.coreDots[i].alpha = 0
-        continue
-      }
-
-      const rgb = (r << 16) | (g << 8) | b
-      const t = maxc / 255
-
-      // Normalize the color to full brightness for the glow effect.
-      // This ensures the glow fades from color to transparent, not color to black.
-      const normScale = 255 / maxc
-      const normR = Math.round(Math.min(255, r * normScale))
-      const normG = Math.round(Math.min(255, g * normScale))
-      const normB = Math.round(Math.min(255, b * normScale))
-      const normRgb = (normR << 16) | (normG << 8) | normB
-
-      // Update core fill
-      this.coreDots[i].clear()
-      this.coreDots[i].circle(0, 0, Math.max(1, this.ledSize * this.coreRadiusMul))
-      this.coreDots[i].fill(rgb)
-      this.coreDots[i].x = this.ledPositions[i].x
-      this.coreDots[i].y = this.ledPositions[i].y
-      this.coreDots[i].alpha = Math.min(1, Math.pow(t, 0.8) * this.coreIntensity)
-
-      // Update glow fill - use normalized (bright) color, control intensity via alpha only
-      const baseGlow = Math.max(1, this.ledSize * this.glowRadiusMul)
-      this.glowDots[i].clear()
-      this.glowDots[i].circle(0, 0, baseGlow)
-      this.glowDots[i].fill(normRgb)
-      this.glowDots[i].circle(0, 0, baseGlow * 1.9)
-      this.glowDots[i].fill(normRgb)
-      this.glowDots[i].x = this.ledPositions[i].x
-      this.glowDots[i].y = this.ledPositions[i].y
-
-      // IMPORTANT: no alpha floor. Floors are what make dim phases look gray/black.
-      this.glowDots[i].alpha = Math.min(1, Math.pow(t, 0.55) * this.glowIntensity)
-    }
-
-    this.app.render()
-  }
+  return { positions, across }
 }

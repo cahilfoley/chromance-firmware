@@ -244,7 +244,7 @@
         display: flex;
         justify-content: center;
         align-items: center;
-        padding: 24px;
+        padding: 24px 24px 205px;
         position: relative;
         z-index: 5;
       }
@@ -284,6 +284,8 @@
 
       canvas {
         display: block;
+        /* As large as fits between the header and the dock. The renderer sets the aspect ratio. */
+        width: min(1000px, calc(100vw - 48px), calc((100vh - 330px) * 1.24));
         border-radius: calc(var(--radius-xl) - 2px);
         background: var(--bg-deep);
       }
@@ -390,6 +392,8 @@
         padding: 4px 6px;
         border-radius: var(--radius-lg);
         position: relative;
+        flex-wrap: wrap;
+        justify-content: center;
       }
 
       .anim-group::before {
@@ -651,8 +655,9 @@
       }
 
       /* Responsive */
-      @media (max-width: 1400px) {
+      @media (max-width: 1640px) {
         .dock {
+          width: max-content;
           max-width: calc(100vw - 48px);
           flex-wrap: wrap;
           justify-content: center;
@@ -724,8 +729,8 @@
           <span class="metric-label">Frame Rate</span>
         </div>
         <div class="metric">
-          <span class="metric-value">336</span>
-          <span class="metric-label">LEDs Active</span>
+          <span class="metric-value" id="ledCount">560</span>
+          <span class="metric-label">LEDs</span>
         </div>
       </div>
     </header>
@@ -735,7 +740,7 @@
         <span class="now-playing-dot"></span>
         Now Playing
       </div>
-      <div class="now-playing-name" id="animationName">Christmas Sparkle</div>
+      <div class="now-playing-name" id="animationName"></div>
     </div>
 
     <div class="canvas-viewport">
@@ -750,45 +755,15 @@
 
     <nav class="dock">
       <!-- Christmas Animations -->
-      <div class="anim-group xmas">
+      <div class="anim-group xmas" id="holidayAnimations">
         <span class="anim-group-label">Holiday</span>
-        <button class="anim-btn active" data-animation="christmasSparkle">
-          <span class="btn-key">1</span><span class="btn-text">Sparkle</span>
-        </button>
-        <button class="anim-btn" data-animation="candyCanePulses">
-          <span class="btn-key">2</span><span class="btn-text">Candy Cane</span>
-        </button>
-        <button class="anim-btn" data-animation="festiveWave">
-          <span class="btn-key">3</span><span class="btn-text">Festive</span>
-        </button>
       </div>
 
       <div class="dock-divider"></div>
 
       <!-- Regular Animations -->
-      <div class="anim-group regular">
+      <div class="anim-group regular" id="effectAnimations">
         <span class="anim-group-label">Effects</span>
-        <button class="anim-btn" data-animation="randomPulses">
-          <span class="btn-key">4</span><span class="btn-text">Pulses</span>
-        </button>
-        <button class="anim-btn" data-animation="rainbowWave">
-          <span class="btn-key">5</span><span class="btn-text">Rainbow</span>
-        </button>
-        <button class="anim-btn" data-animation="cubePulses">
-          <span class="btn-key">6</span><span class="btn-text">Cubes</span>
-        </button>
-        <button class="anim-btn" data-animation="starburstPulses">
-          <span class="btn-key">7</span><span class="btn-text">Starburst</span>
-        </button>
-        <button class="anim-btn" data-animation="flatRainbow">
-          <span class="btn-key">8</span><span class="btn-text">Flat RGB</span>
-        </button>
-        <button class="anim-btn" data-animation="starTwinkle">
-          <span class="btn-key">9</span><span class="btn-text">Twinkle</span>
-        </button>
-        <button class="anim-btn" data-animation="readingMode">
-          <span class="btn-key">0</span><span class="btn-text">Reading</span>
-        </button>
       </div>
 
       <div class="dock-divider"></div>
@@ -801,6 +776,13 @@
             <input type="range" id="brightness" min="10" max="100" value="100" />
           </div>
           <span class="control-value" id="brightnessValue">100</span>
+        </div>
+        <div class="control-group">
+          <span class="control-label">Room light</span>
+          <div class="control-slider">
+            <input type="range" id="room" min="0" max="100" value="20" />
+          </div>
+          <span class="control-value" id="roomValue">20</span>
         </div>
       </div>
     </nav>

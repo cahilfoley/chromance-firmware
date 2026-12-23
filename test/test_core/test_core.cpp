@@ -1,0 +1,454 @@
+// Host-side tests for the portable core. Run with: pio test -e native
+
+#include <cstring>
+#include <unity.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
+#include <set>
+
+#include "chromance/animations/clock.h"
+#include "chromance/animations/snake.h"
+#include "chromance/daylight.h"
+#include "chromance/pulses.h"
+#include "chromance/renderer.h"
+#include "chromance/strip_graph.h"
+#include "chromance/theme.h"
+
+using namespace chromance;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+float distance(Point a, Point b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+bool isDark(const Renderer& renderer) {
+  return std::all_of(renderer.pixels().begin(), renderer.pixels().end(), [](Rgb8 p) { return p == Rgb8{}; });
+}
+
+float totalLight(const Frame& frame) {
+  float sum = 0.0f;
+  for (int i = 0; i < kLedCount; i++) sum += frame[i].r + frame[i].g + frame[i].b;
+  return sum;
+}
+
+void run(Renderer& renderer, const Scene& scene, float seconds, float fps = 100.0f) {
+  const int frames = static_cast<int>(seconds * fps);
+  for (int i = 0; i < frames; i++) renderer.render(scene, 1.0f / fps);
+}
+
+Scene sceneFor(AnimationId id) {
+  Scene scene;
+  scene.animation = id;
+  scene.brightness = 255;
+  return scene;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- layout
+
+void test_strips_are_unit_length_and_nodes_agree() {
+  const Layout layout;
+  for (int i = 0; i < kStripCount; i++) {
+    const Strip& strip = layout.strips[i];
+    const Node& top = layout.nodes[strip.topNode];
+    const Node& bottom = layout.nodes[strip.bottomNode];
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, distance(top.position, bottom.position));
+    TEST_ASSERT_TRUE(top.position.y < bottom.position.y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f / 15.0f, distance(top.position, layout.leds[strip.ledFromTop(0)].position));
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f / 15.0f,
+                             distance(bottom.position, layout.leds[strip.ledFromTop(13)].position));
+  }
+}
+
+void test_directions_match_geometry() {
+  // The original tables disagreed with each other here: directions were mirrored relative to columns.
+  const Layout layout;
+  int links = 0;
+  for (int n = 0; n < kNodeCount; n++) {
+    const Node& node = layout.nodes[n];
+    for (int d = 0; d < kDirectionCount; d++) {
+      const auto direction = static_cast<Direction>(d);
+      if (!node.has(direction)) continue;
+      links++;
+      const Strip& strip = layout.strips[node.strip(direction)];
+      const Node& far = layout.nodes[strip.topNode == n ? strip.bottomNode : strip.topNode];
+      const float turns = static_cast<float>(d) / 6.0f;
+      TEST_ASSERT_FLOAT_WITHIN(1e-3f, std::sin(2 * kPi * turns), far.position.x - node.position.x);
+      TEST_ASSERT_FLOAT_WITHIN(1e-3f, -std::cos(2 * kPi * turns), far.position.y - node.position.y);
+    }
+  }
+  TEST_ASSERT_EQUAL(2 * kStripCount, links);
+}
+
+void test_every_led_has_its_own_place() {
+  const Layout layout;
+  std::set<int> used;
+  for (const Strip& strip : layout.strips) {
+    for (int i = 0; i < kLedsPerStrip; i++) used.insert(strip.ledFromTop(i));
+  }
+  TEST_ASSERT_EQUAL(kLedCount, used.size());
+  TEST_ASSERT_EQUAL(0, *used.begin());
+  TEST_ASSERT_EQUAL(kLedCount - 1, *used.rbegin());
+}
+
+void test_known_wiring() {
+  const Layout layout;
+  TEST_ASSERT_EQUAL(350, layout.strips[0].ledFromTop(0));  // channel 2, third segment, data flowing down
+  TEST_ASSERT_EQUAL(363, layout.strips[0].ledFromTop(13));
+  TEST_ASSERT_EQUAL(349, layout.strips[1].ledFromTop(0));  // channel 2, second segment, data flowing up
+  TEST_ASSERT_EQUAL(0, layout.strips[39].ledFromTop(13));  // very first LED is at the bottom of the wall
+}
+
+void test_cube_corners() {
+  const Layout layout;
+  const std::set<int> expected = {7, 8, 9, 11, 12, 17, 18, 20};  // the original list was missing 20
+  const std::set<int> actual(layout.cubeCorners.begin(), layout.cubeCorners.begin() + layout.cubeCornerCount);
+  TEST_ASSERT_TRUE(expected == actual);
+}
+
+void test_hub_is_the_centre() {
+  const Layout layout;
+  TEST_ASSERT_EQUAL(6, layout.nodes[kHubNode].degree);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 5.196f, layout.width);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 4.0f, layout.height);
+  Point sum;
+  for (const Led& led : layout.leds) sum = {sum.x + led.position.x, sum.y + led.position.y};
+  TEST_ASSERT_FLOAT_WITHIN(1e-2f, 0.0f, sum.x / kLedCount);
+}
+
+// ---------------------------------------------------------------- maths and colour
+
+void test_fast_sine() {
+  for (float t = -3.0f; t < 3.0f; t += 0.01f) TEST_ASSERT_FLOAT_WITHIN(0.0015f, std::sin(2 * kPi * t), sinTurns(t));
+}
+
+void test_rainbow_wraps_smoothly() {
+  for (float h = -1.0f; h < 2.0f; h += 0.001f) {
+    const Color a = rainbow(h);
+    const Color b = rainbow(h + 0.001f);
+    TEST_ASSERT_TRUE(std::fabs(a.r - b.r) + std::fabs(a.g - b.g) + std::fabs(a.b - b.b) < 0.02f);
+  }
+}
+
+// ---------------------------------------------------------------- pulses
+
+void test_pulse_leaves_same_light_at_any_frame_rate() {
+  const Layout layout;
+  float light[2] = {};
+  const float rates[2] = {30.0f, 400.0f};
+  for (int i = 0; i < 2; i++) {
+    Random random(1);
+    Stage stage{layout, random};
+    const auto frame = std::make_unique<Frame>();
+    PulseField pulses;
+    PulseStyle style;
+    style.color = Color(0.2f, 0.0f, 0.0f);  // dim enough not to saturate
+    style.steering = Steering::SharpLeft;
+    pulses.launch(layout, kHubNode, Direction::Up, style);
+    for (int f = 0; f <= static_cast<int>(style.seconds * rates[i]); f++) pulses.advance(stage, *frame, 1.0f / rates[i]);
+    TEST_ASSERT_EQUAL(0, pulses.activeCount());
+    light[i] = totalLight(*frame);
+  }
+  TEST_ASSERT_FLOAT_WITHIN(light[1] * 0.05f, light[1], light[0]);
+}
+
+void test_sharp_pulse_traces_one_face() {
+  // Four strips of travel, always turning the same way, must light exactly the four sides of one rhombus.
+  const Layout layout;
+  for (int c = 0; c < layout.cubeCornerCount; c++) {
+    for (const Steering steering : {Steering::SharpLeft, Steering::SharpRight}) {
+      for (int d = 0; d < kDirectionCount; d++) {
+        Random random(1);
+        Stage stage{layout, random};
+        const auto frame = std::make_unique<Frame>();
+        PulseField pulses;
+        PulseStyle style;
+        style.color = palette::kWhite;
+        style.steering = steering;
+        if (!pulses.launch(layout, layout.cubeCorners[c], static_cast<Direction>(d), style)) continue;
+        for (int f = 0; f < 250; f++) pulses.advance(stage, *frame, 0.01f);
+        int lit = 0;
+        for (const Strip& strip : layout.strips) lit += (*frame)[strip.ledFromTop(7)].r > 0.0f;
+        TEST_ASSERT_EQUAL(4, lit);
+      }
+    }
+  }
+}
+
+void test_pulse_field_survives_overload() {
+  const Layout layout;
+  Random random(3);
+  Stage stage{layout, random};
+  const auto frame = std::make_unique<Frame>();
+  PulseField pulses;
+  PulseStyle style;
+  style.strips = 60.0f;
+  for (int i = 0; i < 50; i++) pulses.burst(layout, i % kNodeCount, style);
+  for (int i = 0; i < 100; i++) pulses.advance(stage, *frame, 0.05f);
+  TEST_ASSERT_EQUAL(0, pulses.activeCount());
+}
+
+// ---------------------------------------------------------------- renderer
+
+void test_every_animation_draws() {
+  for (int id = 0; id < kAnimationCount; id++) {
+    const auto renderer = std::make_unique<Renderer>(42);
+    bool lit = false;
+    for (int i = 0; i < 1500 && !lit; i++) {
+      renderer->render(sceneFor(static_cast<AnimationId>(id)), 0.01f);
+      lit = !isDark(*renderer);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(lit, kAnimationNames[id]);
+  }
+}
+
+void test_waves_stay_lit_when_left_on() {
+  // These used to go black for good after 30 seconds when chosen by hand.
+  for (const AnimationId id : {AnimationId::RainbowWave, AnimationId::FestiveWave, AnimationId::FlatRainbow}) {
+    const auto renderer = std::make_unique<Renderer>(42);
+    run(*renderer, sceneFor(id), 120.0f, 20.0f);
+    TEST_ASSERT_FALSE_MESSAGE(isDark(*renderer), animationName(id));
+  }
+}
+
+void test_power_off_and_on_restores_reading_mode() {
+  // Reading Mode used to stay black after being switched off and on.
+  const auto renderer = std::make_unique<Renderer>(42);
+  Scene scene = sceneFor(AnimationId::ReadingMode);
+  run(*renderer, scene, 2.0f);
+  TEST_ASSERT_FALSE(isDark(*renderer));
+  scene.enabled = false;
+  run(*renderer, scene, 2.0f);
+  TEST_ASSERT_TRUE(isDark(*renderer));
+  TEST_ASSERT_FALSE(renderer->render(scene, 0.01f));
+  scene.enabled = true;
+  run(*renderer, scene, 2.0f);
+  TEST_ASSERT_FALSE(isDark(*renderer));
+}
+
+void test_still_picture_is_not_resent() {
+  const auto renderer = std::make_unique<Renderer>(42);
+  Scene scene = sceneFor(AnimationId::ReadingMode);
+  run(*renderer, scene, 3.0f);
+  TEST_ASSERT_FALSE(renderer->render(scene, 0.01f));
+  scene.brightness = 100;
+  TEST_ASSERT_TRUE(renderer->render(scene, 0.01f));
+}
+
+void test_change_passes_through_black() {
+  const auto renderer = std::make_unique<Renderer>(42);
+  run(*renderer, sceneFor(AnimationId::ReadingMode), 2.0f);
+  bool wasDark = false;
+  for (int i = 0; i < 100; i++) {
+    renderer->render(sceneFor(AnimationId::FlatRainbow), 0.01f);
+    wasDark |= isDark(*renderer);
+  }
+  TEST_ASSERT_TRUE(wasDark);
+}
+
+// ---------------------------------------------------------------- show logic
+
+void test_scene_survives_packing() {
+  Scene scene = sceneFor(AnimationId::FestiveWave);
+  scene.brightness = 201;
+  scene.revision = 250;
+  scene.enabled = false;
+  const Scene copy = Scene::unpack(scene.pack());
+  TEST_ASSERT_TRUE(copy.animation == scene.animation);
+  TEST_ASSERT_EQUAL(201, copy.brightness);
+  TEST_ASSERT_EQUAL(250, copy.revision);
+  TEST_ASSERT_FALSE(copy.enabled);
+}
+
+void test_cycle_follows_playlist_across_clock_wrap() {
+  const uint32_t start = 0xFFFFFFFFu - 40000u;
+  Show show(255, start);
+  for (uint32_t i = 0; i < 20; i++) {
+    const uint32_t now = start + i * Show::kCycleMillis;
+    show.tick(now);
+    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % 7]);
+    show.tick(now + Show::kCycleMillis - 1);
+    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % 7]);
+  }
+}
+
+void test_choosing_stops_the_cycle_and_restarts() {
+  Show show(255);
+  show.choose(AnimationId::RainbowWave, 0);
+  const uint8_t revision = show.scene().revision;
+  show.tick(10 * Show::kCycleMillis);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::RainbowWave);
+  TEST_ASSERT_FALSE(show.autoCycle());
+  show.choose(AnimationId::RainbowWave, 0);
+  TEST_ASSERT_TRUE(show.scene().revision != revision);
+}
+
+void test_animations_are_found_by_exact_name() {
+  for (int i = 0; i < kAnimationCount; i++) {
+    TEST_ASSERT_EQUAL(i, static_cast<int>(findAnimation(kAnimationNames[i], std::strlen(kAnimationNames[i]))));
+  }
+  TEST_ASSERT_TRUE(findAnimation("Rain", 4) == AnimationId::Rain);  // not Rainbow Wave
+  TEST_ASSERT_TRUE(findAnimation("Rai", 3) == AnimationId::Count);
+  TEST_ASSERT_TRUE(findAnimation("", 0) == AnimationId::Count);
+}
+
+void test_festive_mode() {
+  Show show(255);
+  show.setFestive(true, 0);
+  TEST_ASSERT_TRUE(show.scene().animation == kFestivePlaylist[0]);
+  show.choose(AnimationId::ReadingMode, 0);
+  show.setFestive(false, 0);  // must not override a manual choice
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::ReadingMode);
+}
+
+void test_button_reaches_everything_but_the_test_pattern() {
+  Show show(255);
+  std::set<AnimationId> seen;
+  for (int i = 0; i < 30; i++) {
+    show.chooseNext(0);
+    seen.insert(show.scene().animation);
+  }
+  TEST_ASSERT_EQUAL(kAnimationCount - 1, seen.size());
+  TEST_ASSERT_EQUAL(0, seen.count(AnimationId::LayoutTest));
+}
+
+void test_daylight_has_no_jumps() {
+  // Brightness used to jump from 50 to 118 at 8 am.
+  constexpr Daylight daylight = {255, 50, 7 * 60, 10 * 60, 18 * 60, 21 * 60};
+  TEST_ASSERT_EQUAL(50, daylight.brightnessAt(3 * 60));
+  TEST_ASSERT_EQUAL(255, daylight.brightnessAt(12 * 60));
+  TEST_ASSERT_EQUAL(50, daylight.brightnessAt(23 * 60));
+  for (int m = 0; m < 24 * 60; m++) {
+    const int step = daylight.brightnessAt((m + 1) % (24 * 60)) - daylight.brightnessAt(m);
+    TEST_ASSERT_LESS_OR_EQUAL(2, std::abs(step));
+  }
+  TEST_ASSERT_EQUAL(8 * 60, daylight.minutesUntilMorning(23 * 60));
+}
+
+// ---------------------------------------------------------------- moving along the strips
+
+void test_depth_is_consistent() {
+  // Every strip must change depth by exactly one step, or the cubes would be impossible objects.
+  const Layout layout;
+  for (const Strip& strip : layout.strips) {
+    const int change = layout.nodes[strip.bottomNode].depth - layout.nodes[strip.topNode].depth;
+    TEST_ASSERT_EQUAL(strip.descent == Direction::Down ? 1 : -1, change);
+  }
+}
+
+void test_distance_field() {
+  const Layout layout;
+  DistanceField field;
+  field.measure(layout, kHubNode);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, field.node(kHubNode));
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, field.node(8));
+  TEST_ASSERT_EQUAL_FLOAT(2.0f, field.node(4));
+  TEST_ASSERT_EQUAL_FLOAT(4.0f, field.node(3));
+  TEST_ASSERT_TRUE(field.furthest() < 4.0f);
+}
+
+void test_clock_face() {
+  const Layout layout;
+  Random random(1);
+  Stage stage{layout, random};
+  const auto clock = std::make_unique<Clock>();
+  clock->start(stage);
+  for (int hour = 0; hour < Clock::kHours; hour++) {
+    const Point p = layout.nodes[clock->hourNode(hour)].position;
+    const float bearing = fract(std::atan2(p.x, -p.y) / (2 * kPi) + 0.001f);
+    TEST_ASSERT_FLOAT_WITHIN(0.005f, static_cast<float>(hour) / 12.0f, bearing);
+    const Point next = layout.nodes[clock->hourNode((hour + 1) % Clock::kHours)].position;
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 1.0f, distance(p, next));  // joined by a strip, so the loop is closed
+  }
+}
+
+void test_clock_reads_correctly() {
+  // Half past two: the 2 o'clock spoke is lit, the 4 o'clock one isn't, and the loop is filled half way round.
+  const Layout layout;
+  Random random(1);
+  Stage stage{layout, random, (14 * 60 + 30) * 60.0f + 45.0f};
+  const auto clock = std::make_unique<Clock>();
+  const auto frame = std::make_unique<Frame>();
+  clock->start(stage);
+  clock->render(stage, *frame, 0.01f);
+  const Node& hub = layout.nodes[kHubNode];
+  TEST_ASSERT_TRUE((*frame)[layout.strips[hub.strip(Direction::UpRight)].ledFromTop(7)].r > 0.5f);
+  TEST_ASSERT_TRUE((*frame)[layout.strips[hub.strip(Direction::DownRight)].ledFromTop(7)].r < 0.1f);
+  int filled = 0;
+  for (int i = 0; i < kLedCount; i++) filled += (*frame)[i].b > 0.5f && (*frame)[i].r < 0.5f;
+  TEST_ASSERT_INT_WITHIN(3, 6 * kLedsPerStrip, filled);
+}
+
+void test_snake_eats_and_starts_again() {
+  const Layout layout;
+  Random random(5);
+  Stage stage{layout, random};
+  const auto snake = std::make_unique<Snake>();
+  const auto frame = std::make_unique<Frame>();
+  snake->start(stage);
+  int longest = 0;
+  int restarts = 0;
+  int previous = snake->length();
+  for (int i = 0; i < 60 * 600; i++) {  // ten minutes
+    snake->render(stage, *frame, 1.0f / 60.0f);
+    if (snake->length() < previous) restarts++;
+    previous = snake->length();
+    longest = std::max(longest, previous);
+  }
+  TEST_ASSERT_TRUE(longest > 40);
+  TEST_ASSERT_TRUE(restarts > 0);
+}
+
+void test_every_animation_survives_odd_frame_times() {
+  for (int id = 0; id < kAnimationCount; id++) {
+    const auto renderer = std::make_unique<Renderer>(static_cast<uint32_t>(id) + 9);
+    Random random(77);
+    bool litLately = false;
+    for (int i = 0; i < 12000; i++) {
+      renderer->setTimeOfDay(static_cast<float>(i % 86400));
+      renderer->render(sceneFor(static_cast<AnimationId>(id)), random.between(0.0f, 0.12f));
+      if (i > 9000) litLately |= !isDark(*renderer);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(litLately, kAnimationNames[id]);
+  }
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_strips_are_unit_length_and_nodes_agree);
+  RUN_TEST(test_directions_match_geometry);
+  RUN_TEST(test_every_led_has_its_own_place);
+  RUN_TEST(test_known_wiring);
+  RUN_TEST(test_cube_corners);
+  RUN_TEST(test_hub_is_the_centre);
+  RUN_TEST(test_fast_sine);
+  RUN_TEST(test_rainbow_wraps_smoothly);
+  RUN_TEST(test_pulse_leaves_same_light_at_any_frame_rate);
+  RUN_TEST(test_sharp_pulse_traces_one_face);
+  RUN_TEST(test_pulse_field_survives_overload);
+  RUN_TEST(test_every_animation_draws);
+  RUN_TEST(test_waves_stay_lit_when_left_on);
+  RUN_TEST(test_power_off_and_on_restores_reading_mode);
+  RUN_TEST(test_still_picture_is_not_resent);
+  RUN_TEST(test_change_passes_through_black);
+  RUN_TEST(test_scene_survives_packing);
+  RUN_TEST(test_cycle_follows_playlist_across_clock_wrap);
+  RUN_TEST(test_choosing_stops_the_cycle_and_restarts);
+  RUN_TEST(test_animations_are_found_by_exact_name);
+  RUN_TEST(test_festive_mode);
+  RUN_TEST(test_button_reaches_everything_but_the_test_pattern);
+  RUN_TEST(test_daylight_has_no_jumps);
+  RUN_TEST(test_depth_is_consistent);
+  RUN_TEST(test_distance_field);
+  RUN_TEST(test_clock_face);
+  RUN_TEST(test_clock_reads_correctly);
+  RUN_TEST(test_snake_eats_and_starts_again);
+  RUN_TEST(test_every_animation_survives_odd_frame_times);
+  return UNITY_END();
+}

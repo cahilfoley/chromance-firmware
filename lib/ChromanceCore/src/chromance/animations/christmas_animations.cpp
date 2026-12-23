@@ -1,0 +1,345 @@
+#include "chromance/animations/christmas_animations.h"
+
+#include <algorithm>
+#include <iterator>
+
+#include "chromance/theme.h"
+
+namespace chromance {
+namespace {
+
+constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
+constexpr Color kSnow = Color(0.8f, 0.9f, 1.0f);
+constexpr Color kNight = Color(0.0f, 0.12f, 0.42f);
+
+float smooth(float t) {
+  t = clamp01(t);
+  return t * t * (3.0f - 2.0f * t);
+}
+
+Color brighter(const Color& a, const Color& b) {
+  return {std::max(a.r, b.r), std::max(a.g, b.g), std::max(a.b, b.b)};
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- Snowfall
+
+void Snowfall::enterStrip(Stage& stage, Flake& flake, int8_t strip) {
+  flake.strip = strip;
+  flake.position = 0.0f;
+  // Snow lies on slopes but slides off uprights.
+  const bool slope = stage.layout.strips[strip].descent != Direction::Down;
+  const bool settles = slope && stage.random.below(4) == 0;
+  flake.settleAt = settles ? stage.random.between(2.0f, kPitches - 1.0f) : 2.0f * kPitches;
+}
+
+void Snowfall::release(Stage& stage, Flake& flake) {
+  constexpr int kTopNodes[] = {0, 1, 2, 3, 6};
+  flake.speed = stage.random.between(3.0f, 6.5f);
+  flake.level = stage.random.between(0.65f, 1.0f);
+  flake.sway = stage.random.between(0.0f, 1.0f);
+  enterStrip(stage, flake, randomWayDown(stage, kTopNodes[stage.random.below(5)]));
+}
+
+void Snowfall::start(Stage& stage) {
+  settled_.fill(0.0f);
+  for (Flake& flake : flakes_) {
+    release(stage, flake);
+    // Spread them over the wall so it is already snowing when the animation appears.
+    enterStrip(stage, flake, static_cast<int8_t>(stage.random.below(kStripCount)));
+    flake.position = stage.random.between(0.0f, kPitches);
+  }
+}
+
+void Snowfall::render(Stage& stage, Frame& frame, float dt) {
+  constexpr float kMeltHalfLife = 14.0f;
+  constexpr float kFlakeSize = 1.5f;  // pitches
+
+  shimmer_ = fract(shimmer_ + dt / 6.0f);
+  const float melt = std::exp2(-dt / kMeltHalfLife);
+  for (float& level : settled_) level *= melt;
+
+  for (int i = 0; i < kLedCount; i++) {
+    const Led& led = stage.layout.leds[i];
+    const float glow = 0.85f + 0.15f * sinTurns(shimmer_ + led.position.x * 0.2f + led.position.y * 0.1f);
+    frame[i] = mix(kNight * glow, kSnow * 0.8f, settled_[i]);
+  }
+
+  for (Flake& flake : flakes_) {
+    flake.sway = fract(flake.sway + dt * 0.5f);
+    flake.position += flake.speed * (1.0f + 0.5f * sinTurns(flake.sway)) * dt;
+    const Strip& strip = stage.layout.strips[flake.strip];
+
+    if (flake.position >= flake.settleAt) {
+      for (int i = 0; i < kLedsPerStrip; i++) {
+        const float away = std::fabs(static_cast<float>(i + 1) - flake.settleAt) / 3.0f;
+        float& level = settled_[strip.ledFromTop(i)];
+        level = std::min(1.0f, level + 0.6f * clamp01(1.0f - away));
+      }
+      release(stage, flake);
+      continue;
+    }
+    if (flake.position >= kPitches) {
+      const int8_t next = randomWayDown(stage, strip.bottomNode);
+      if (next == Node::kNoStrip) {
+        release(stage, flake);
+      } else {
+        enterStrip(stage, flake, next);
+      }
+      continue;
+    }
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const float shape = clamp01(1.0f - std::fabs(static_cast<float>(i + 1) - flake.position) / kFlakeSize);
+      if (shape <= 0.0f) continue;
+      Color& pixel = frame[strip.ledFromTop(i)];
+      pixel = brighter(pixel, mix(pixel, palette::kWhite, shape * flake.level));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Christmas Tree
+
+namespace {
+
+constexpr int kTreeTop = 1;
+
+struct Edge {
+  int8_t a;
+  int8_t b;
+};
+
+/// The outline: two tiers of boughs, each wider than the last, down to the hem.
+constexpr Edge kBoughs[] = {{1, 4}, {1, 5}, {4, 11}, {5, 12}, {11, 14}, {12, 16}, {14, 17}, {16, 18}, {17, 15}, {18, 15}};
+/// These V shapes droop across the tree like strings of lights.
+constexpr Edge kGarlands[] = {{4, 8}, {8, 5}, {11, 15}, {15, 12}};
+constexpr Edge kTrunk[] = {{15, 20}};
+
+/// Tips of the boughs and the low points of the garlands.
+constexpr int8_t kBaubleNodes[] = {4, 5, 8, 14, 16, 17, 18};
+constexpr Color kBaubleColors[] = {palette::kRed, Color(1.0f, 0.55f, 0.0f), Color(1.0f, 0.0f, 0.35f)};
+
+}  // namespace
+
+void ChristmasTree::start(Stage& stage) {
+  parts_.fill(Part::Sky);
+  for (const Edge& e : kBoughs) parts_[stripBetween(stage.layout, e.a, e.b)] = Part::Bough;
+  for (const Edge& e : kGarlands) parts_[stripBetween(stage.layout, e.a, e.b)] = Part::Garland;
+  for (const Edge& e : kTrunk) parts_[stripBetween(stage.layout, e.a, e.b)] = Part::Trunk;
+  snow_.fill(0.0f);
+  grown_ = 0.0f;
+}
+
+void ChristmasTree::render(Stage& stage, Frame& frame, float dt) {
+  constexpr float kGrowSeconds = 3.0f;
+  constexpr Color kPine = Color(0.0f, 0.85f, 0.08f);
+  constexpr Color kGarlandLight = Color(1.0f, 0.75f, 0.35f);
+  constexpr Color kBark = Color(0.75f, 0.32f, 0.05f);
+  constexpr Color kStar = Color(1.0f, 0.78f, 0.2f);
+
+  grown_ = std::min(1.0f, grown_ + dt / kGrowSeconds);
+  chase_ = fract(chase_ + dt * 0.5f);
+  breath_ = fract(breath_ + dt * 0.35f);
+  baubles_ = fract(baubles_ + dt / 12.0f);
+
+  const Layout& layout = stage.layout;
+  const float top = layout.nodes[kTreeTop].position.y;
+  const float bottom = layout.nodes[20].position.y;
+  const float light = bottom - smooth(grown_ * 1.15f) * (bottom - top + 0.3f);  // everything below this height is lit
+
+  for (int s = 0; s < kStripCount; s++) {
+    const Strip& strip = layout.strips[s];
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const int led = strip.ledFromTop(i);
+      const Point p = layout.leds[led].position;
+      const float along = static_cast<float>(i + 1) / kPitches;
+      Color color;
+      switch (parts_[s]) {
+        case Part::Sky:
+          color = Color{};  // dark, so the shape of the tree stands out
+          break;
+        case Part::Bough:
+          color = kPine * (0.88f + 0.12f * sinTurns(breath_ + p.x * 0.4f + p.y * 0.3f));
+          break;
+        case Part::Garland:
+          // Warm bulbs on a green wire, passing the light along.
+          color = mix(kPine * 0.75f, kGarlandLight, smooth(2.2f * sinTurns(along * 3.0f - chase_) - 1.2f));
+          break;
+        case Part::Trunk:
+          color = kBark;
+          break;
+      }
+      if (parts_[s] != Part::Sky) color *= smooth((p.y - light) * 4.0f);
+      frame[led] = color;
+    }
+  }
+
+  // A few snowflakes twinkle in the dark around it.
+  for (float& level : snow_) level *= std::exp2(-dt / 0.6f);
+  if (stage.random.between(0.0f, 1.0f) < dt * 5.0f) snow_[stage.random.below(kLedCount)] = stage.random.between(0.6f, 0.95f);
+  for (int s = 0; s < kStripCount; s++) {
+    if (parts_[s] != Part::Sky) continue;
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const int led = layout.strips[s].ledFromTop(i);
+      frame[led] = kSnow * snow_[led];
+    }
+  }
+
+  // Baubles take turns to change colour.
+  for (int b = 0; b < static_cast<int>(std::size(kBaubleNodes)); b++) {
+    const int node = kBaubleNodes[b];
+    const float lit = smooth((layout.nodes[node].position.y - light) * 4.0f);
+    const int count = static_cast<int>(std::size(kBaubleColors));
+    const float turn = fract(baubles_ + static_cast<float>(b * 3 % 7) / 7.0f) * static_cast<float>(count);
+    const int index = std::min(static_cast<int>(turn), count - 1);
+    const Color color = mix(kBaubleColors[index], kBaubleColors[(index + 1) % count], smooth((fract(turn) - 0.8f) * 5.0f));
+    for (const int8_t s : layout.nodes[node].strips) {
+      if (s == Node::kNoStrip || parts_[s] == Part::Sky) continue;
+      for (int i = 0; i < 2; i++) {
+        Color& pixel = frame[ledFrom(layout.strips[s], node, i)];
+        pixel = mix(pixel, color, lit);
+      }
+    }
+  }
+
+  const float star = smooth((grown_ - 0.85f) / 0.15f) * (0.85f + 0.15f * sinTurns(breath_));
+  for (const int8_t s : layout.nodes[kTreeTop].strips) {
+    if (s == Node::kNoStrip) continue;
+    for (int i = 0; i < 4; i++) {
+      Color& pixel = frame[ledFrom(layout.strips[s], kTreeTop, i)];
+      const float shape = clamp01(1.4f - static_cast<float>(i) * 0.3f);
+      pixel = mix(pixel, mix(kStar, palette::kWhite, i < 2 ? 0.5f : 0.0f), star * shape);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Fairy Lights
+
+void FairyLights::start(Stage& stage) {
+  for (float& offset : offsets_) offset = stage.random.between(0.0f, 1.0f);
+  show_ = 0.0f;
+}
+
+float FairyLights::level(int pattern, int strip, int bulb) const {
+  const float offset = offsets_[strip * kBulbsPerStrip + bulb];
+  switch (pattern) {
+    case 0:  // every bulb breathes in its own time
+      return 0.72f + 0.28f * sinTurns(fract(clock_ * (0.25f + 0.25f * offset)) + offset);
+    case 1:  // alternate bulbs swap over
+      return 0.35f + 0.65f * smooth(0.5f + 1.5f * sinTurns(clock_ * 0.4f + ((strip + bulb) % 2 == 0 ? 0.0f : 0.5f)));
+    case 2:  // light runs down each string
+      return 0.35f + 0.65f * smooth(1.5f * sinTurns(static_cast<float>(bulb) / kBulbsPerStrip - clock_ * 0.6f));
+    default: {  // steady, with quick sparkles
+      const float flash = fract(clock_ * (0.35f + 0.2f * offset) + offset * 7.0f);
+      return 0.55f + 0.45f * clamp01(1.0f - flash * 6.0f);
+    }
+  }
+}
+
+void FairyLights::render(Stage& stage, Frame& frame, float dt) {
+  constexpr Color kBulbs[] = {palette::kRed, Color(0.0f, 0.9f, 0.1f), Color(1.0f, 0.62f, 0.05f), Color(0.05f, 0.2f, 1.0f),
+                              Color(1.0f, 0.1f, 0.65f)};
+  constexpr float kPatternSeconds = 7.0f;
+  constexpr float kBulbSize = 1.7f;                                 // pitches
+  constexpr float kBulbAt[kBulbsPerStrip] = {2.5f, 7.5f, 12.5f};  // evenly spaced, also across the joints
+
+  clock_ += dt;
+  if (clock_ > 1000.0f) clock_ -= 1000.0f;
+  show_ += dt / kPatternSeconds;
+  if (show_ >= static_cast<float>(kPatterns)) show_ -= static_cast<float>(kPatterns);
+  const int pattern = std::min(static_cast<int>(show_), kPatterns - 1);
+  const float blend = smooth((fract(show_) - 0.85f) / 0.15f);
+
+  for (int s = 0; s < kStripCount; s++) {
+    for (int b = 0; b < kBulbsPerStrip; b++) {
+      const float brightness = lerp(level(pattern, s, b), level((pattern + 1) % kPatterns, s, b), blend);
+      const Color color = kBulbs[(s * 2 + b) % static_cast<int>(std::size(kBulbs))] * brightness;
+      for (int i = 0; i < kLedsPerStrip / kBulbsPerStrip + 1; i++) {
+        const int fromTop = b * kPitchesPerStrip / kBulbsPerStrip + i;
+        if (fromTop >= kLedsPerStrip) break;
+        const float shape = clamp01(kBulbSize - std::fabs(static_cast<float>(fromTop + 1) - kBulbAt[b]));
+        frame[stage.layout.strips[s].ledFromTop(fromTop)] = color * shape;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Snowflake
+
+void Snowflake::start(Stage& stage) {
+  fromHub_.measure(stage.layout, kHubNode);
+  grow(stage);
+}
+
+void Snowflake::grow(Stage& stage) {
+  clock_ = 0.0f;
+  // Bright knots with fainter ice between them.
+  float level = 1.0f;
+  int left = 0;
+  bool bright = false;
+  for (float& step : pattern_) {
+    if (left-- <= 0) {
+      bright = !bright;
+      level = bright ? stage.random.between(0.85f, 1.0f) : stage.random.between(0.4f, 0.6f);
+      left = 1 + stage.random.below(4);
+    }
+    step = level;
+  }
+}
+
+void Snowflake::render(Stage& stage, Frame& frame, float dt) {
+  constexpr float kGrowSeconds = 4.0f;
+  constexpr float kHoldSeconds = 5.0f;
+  constexpr float kMeltSeconds = 2.5f;
+  constexpr float kRadius = 2.0f;  // the wall is only six-fold symmetrical this far from the hub
+
+  clock_ += dt;
+  if (clock_ > kGrowSeconds + kHoldSeconds + kMeltSeconds) grow(stage);
+
+  // Ease out, as a crystal slows down when it gets bigger.
+  const float t = clamp01(clock_ / kGrowSeconds);
+  const float reach = kRadius * (1.0f - (1.0f - t) * (1.0f - t)) + 0.1f * t;
+  const float melt = smooth((clock_ - kGrowSeconds - kHoldSeconds) / kMeltSeconds);
+
+  const float dim = std::exp2(-dt / 0.12f);
+  for (float& level : glitter_) level *= dim;
+  if (stage.random.between(0.0f, 1.0f) < dt * 14.0f) glitter_[stage.random.below(kLedCount)] = 1.0f;
+
+  for (int i = 0; i < kLedCount; i++) {
+    const float distance = fromHub_.led(i);
+    Color color = kNight * 0.85f;
+    if (distance < kRadius && distance < reach) {
+      const int step = std::min(static_cast<int>(distance / kRadius * kSteps), kSteps - 1);
+      const Color ice = mix(Color(0.1f, 0.45f, 1.0f), kSnow, pattern_[step]) * pattern_[step];
+      const float edge = clamp01(1.0f - (reach - distance) / 0.15f) * (1.0f - t);
+      color = mix(ice, palette::kWhite, std::max(edge, glitter_[i]));
+      color = mix(color, kNight * 0.85f, melt);
+    } else {
+      color = mix(color, kSnow, glitter_[i] * 0.5f);
+    }
+    frame[i] = color;
+  }
+}
+
+// ---------------------------------------------------------------- Candy Stripes
+
+void CandyStripes::render(Stage& stage, Frame& frame, float dt) {
+  // A whole number of stripes per strip means they line up at every joint.
+  constexpr float kStripesPerStrip = 1.0f;
+  phase_ = fract(phase_ + dt * 0.3f);
+  gleam_ = fract(gleam_ + dt / 5.0f);
+
+  for (const Strip& strip : stage.layout.strips) {
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const float along = static_cast<float>(i + 1) / kPitches;
+      const float white = smooth(0.35f + 2.4f * sinTurns(along * kStripesPerStrip - phase_));
+      const int led = strip.ledFromTop(i);
+      const Point p = stage.layout.leds[led].position;
+      // A soft gleam crosses the wall now and then, like light on a wrapper.
+      const float gleam = clamp01(1.0f - std::fabs(p.x + p.y * 0.4f - lerp(-5.0f, 5.0f, gleam_)) * 1.2f);
+      frame[led] = mix(Color(0.9f, 0.0f, 0.0f), Color(0.62f, 0.58f, 0.54f), white) * (0.9f + 0.25f * gleam);
+    }
+  }
+}
+
+}  // namespace chromance

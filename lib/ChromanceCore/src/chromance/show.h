@@ -1,0 +1,71 @@
+#pragma once
+
+#include <cstdint>
+
+#include "chromance/catalog.h"
+
+namespace chromance {
+
+/// Everything the renderer needs to be told. Packs into 32 bits so one thread can hand it to another through a single
+/// atomic, with no lock and no chance of seeing half an update.
+struct Scene {
+  AnimationId animation = AnimationId::StarTwinkle;
+  uint8_t brightness = 0;
+  bool enabled = true;
+  /// Changes on every selection, so that choosing the current animation again restarts it.
+  uint8_t revision = 0;
+
+  constexpr uint32_t pack() const {
+    return static_cast<uint32_t>(animation) | static_cast<uint32_t>(brightness) << 8 |
+           static_cast<uint32_t>(revision) << 16 | static_cast<uint32_t>(enabled) << 24;
+  }
+  static constexpr Scene unpack(uint32_t bits) {
+    Scene scene;
+    scene.animation = static_cast<AnimationId>(bits & 0xFF);
+    scene.brightness = static_cast<uint8_t>(bits >> 8);
+    scene.revision = static_cast<uint8_t>(bits >> 16);
+    scene.enabled = ((bits >> 24) & 1) != 0;
+    return scene;
+  }
+};
+
+/// Decides what should be on the wall: power, brightness, the chosen animation and the automatic cycle.
+/// Not thread-safe by design. One thread owns it and publishes scene() to the renderer.
+class Show {
+ public:
+  static constexpr uint32_t kCycleMillis = 30000;
+
+  explicit Show(uint8_t brightness, uint32_t nowMillis = 0);
+
+  const Scene& scene() const { return scene_; }
+  bool autoCycle() const { return autoCycle_; }
+  bool festive() const { return festive_; }
+
+  void setEnabled(bool enabled) { scene_.enabled = enabled; }
+  void setBrightness(uint8_t brightness) { scene_.brightness = brightness; }
+  void setAutoCycle(bool on) { autoCycle_ = on; }
+
+  /// Show one animation and stay on it.
+  void choose(AnimationId id, uint32_t nowMillis);
+
+  /// Step through every animation, including the ones that never appear in the automatic cycle.
+  void chooseNext(uint32_t nowMillis);
+
+  /// Swap between the everyday and Christmas playlists.
+  void setFestive(bool festive, uint32_t nowMillis);
+
+  /// Call regularly. Moves the automatic cycle on when it is due.
+  void tick(uint32_t nowMillis);
+
+ private:
+  void show(AnimationId id, uint32_t nowMillis);
+  void showFromPlaylist(uint32_t nowMillis);
+
+  Scene scene_;
+  bool autoCycle_ = true;
+  bool festive_ = false;
+  int playlistIndex_ = 0;
+  uint32_t changedAt_ = 0;
+};
+
+}  // namespace chromance

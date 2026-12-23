@@ -1,106 +1,34 @@
-#ifndef config_h
-#define config_h
+#pragma once
 
-#define ENABLE_LEDS
-#define ENABLE_TIME_MANAGER  // Connects to NTP server to get time and adjusts the brightness at night
-#define ENABLE_OTA
-#define ENABLE_HOME_ASSISTANT
-// #define ENABLE_SCREEN
-// #define ENABLE_BENCHMARK
-// #define ENABLE_BENCHMARK_BACKGROUND
-// #define WAIT_FOR_SERIAL
-// #define FIXED_COLOR_MODE
+// Settings you might reasonably want to change. WiFi and MQTT credentials live in secrets.h.
+// Colours are in lib/ChromanceCore/src/chromance/theme.h, and the animation playlists in catalog.h next to it.
 
-#include <FastLED.h>
+#include <chromance/daylight.h>
 
-// The number of channels in the system
-const int CHANNEL_COUNT = 4;
-// The number of strips in the system
-const int STRIP_COUNT = 40;
-// The number of LEDs in each strip
-const int STRIP_LED_COUNT = 14;
-// The total number of LEDs in the system
-const int TOTAL_LEDS = STRIP_COUNT * STRIP_LED_COUNT;
-// The number of nodes in the system
-const int NODE_COUNT = 25;
+#include <cstdint>
 
-// Animation configuration //
-/** The interval between automatic animation changes */
-const int animationChangeTime = 30000;
+namespace config {
 
-#define RANDOM_PULSES_ENABLED true     // Fire random pulses from random nodes
-#define CUBE_PULSES_ENABLED true       // Draw cubes at random nodes
-#define RAINBOW_WAVE_ENABLED true      // Draw a rainbow across the system
-#define STARBURST_PULSES_ENABLED true  // Draw starbursts
-#define FLAT_RAINBOW_ENABLED false     // Draw a flat colour that cycles through the rainbow
-#define STAR_TWINKLE_ENABLED true      // Draw twinkling stars
-#define READING_MODE_ENABLED true      // Set all LEDs to warm white for reading
+constexpr char kHostname[] = "chromance-esp32";
 
-// Christmas animations (automatically enabled during December)
-#define CHRISTMAS_SPARKLE_ENABLED true     // Random sparkles in Christmas colors
-#define CANDY_CANE_PULSES_ENABLED true     // Red and green ripple pulses
-#define FESTIVE_WAVE_ENABLED true          // Red/green wave animation
+/// When true, brightness follows the daylight schedule only until the first time sync, then Home Assistant owns it.
+/// When false, the schedule is followed all day.
+constexpr bool kHomeAssistantEnabled = true;
 
-/** For random pulse animations, the duration between pulses */
-const int randomPulseInterval = 2000;
+// Time. The offsets are in seconds.
+constexpr char kNtpServer[] = "pool.ntp.org";
+constexpr long kUtcOffset = 8 * 60 * 60;
+constexpr int kDaylightSavingOffset = 0;
 
-// Color configuration //
-const byte colorCount = 6;
-#ifdef FIXED_COLOR_MODE
-const CRGB colors[colorCount] = {
-    CRGB(200, 0, 255), CRGB(255, 0, 200), CRGB(220, 0, 255),
-    CRGB(255, 0, 220), CRGB(220, 0, 220), CRGB(255, 0, 255)  // Magenta
-};
-const byte rainbowStartHue = 210;
-const byte rainbowEndHue = 240;
-const byte starRGB[3] = {255, 0, 255};
-#else
-const CRGB colors[colorCount] = {
-    CRGB(255, 0, 0),    // Red
-    CRGB(255, 255, 0),  // Yellow
-    CRGB(0, 255, 0),    // Green
-    CRGB(0, 255, 255),  // Cyan
-    CRGB(0, 0, 255),    // Blue
-    CRGB(255, 0, 255)   // Magenta
-};
-const byte rainbowStartHue = 0;
-const byte rainbowEndHue = 255;
-const byte starRGB[3] = {255, 255, 255};
-#endif
+/// Full brightness from 10:00 to 18:00, dim from 21:00 to 07:00, ramping in between.
+/// Without Home Assistant, a night brightness of 0 also puts the board into deep sleep overnight.
+constexpr chromance::Daylight kDaylight = {255, 50, 7 * 60, 10 * 60, 18 * 60, 21 * 60};
 
-// Christmas color palette
-const byte christmasColorCount = 4;
-const CRGB christmasColors[christmasColorCount] = {
-    CRGB(255, 0, 0),      // Red
-    CRGB(0, 255, 0),      // Green
-    CRGB(255, 255, 255),  // White
-    CRGB(255, 200, 50),   // Gold/warm yellow
-};
+/// The BOOT button on the dev board. Click to step through the animations.
+constexpr uint8_t kButtonPin = 0;
 
-// Candy cane colors (red and white stripes)
-const byte candyCaneColorCount = 2;
-const CRGB candyCaneColors[candyCaneColorCount] = {
-    CRGB(255, 0, 0),      // Red
-    CRGB(255, 255, 255),  // White
-};
+/// Limit on LED current in milliamps at 5 V, or 0 for no limit. All 560 LEDs at full white can draw over 30 A, so set
+/// this if your power supply can't deliver that. FastLED dims the wall to stay below it.
+constexpr uint32_t kMaxMilliamps = 0;
 
-// NTP configuration //
-const char* ntpServer = "pool.ntp.org";
-const long gmtOffset_sec = 8 * 60 * 60;  // GMT+8
-const int daylightOffset_sec = 0;
-
-/**
- * The brightness levels for day and night will be in effect between the day hours and night hours below.
- *
- * If there is a gap between the day hours and the night hours, the brightness will ramp up or down over that period.
- */
-struct CycleConfig {
-  byte brightness;
-  byte start;
-  byte end;
-};
-
-const CycleConfig dayConfig = {255, 10, 18};  // 10am to 6pm
-const CycleConfig nightConfig = {50, 21, 7};  // 9pm to 7am
-
-#endif
+}  // namespace config

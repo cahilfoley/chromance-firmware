@@ -1,0 +1,10 @@
+{
+  "name": "ChromanceCore",
+  "version": "1.0.0",
+  "description": "Hardware-independent layout, animation and show logic for the Chromance wall",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "flags": ["-Wdouble-promotion"]
+  }
+}

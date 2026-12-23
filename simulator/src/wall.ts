@@ -1,0 +1,97 @@
+interface Exports {
+  memory: WebAssembly.Memory
+  _initialize?: () => void
+  ledCount(): number
+  stripCount(): number
+  animationCount(): number
+  animationNamePointer(index: number): number
+  isFestive(index: number): number
+  ledX(led: number): number
+  ledY(led: number): number
+  stripEnd(strip: number, component: number): number
+  reset(seed: number): void
+  choose(index: number): void
+  setTimeOfDay(seconds: number): void
+  render(dt: number): void
+  pixelsPointer(): number
+}
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface AnimationInfo {
+  index: number
+  name: string
+  /** Stable identifier for URLs, such as "rainbowWave". */
+  key: string
+  festive: boolean
+}
+
+function toKey(name: string): string {
+  const joined = name.replace(/\s+/g, '')
+  return joined.charAt(0).toLowerCase() + joined.slice(1)
+}
+
+function currentSecondsOfDay(): number {
+  const now = new Date()
+  return (now.getHours() * 60 + now.getMinutes()) * 60 + now.getSeconds() + now.getMilliseconds() / 1000
+}
+
+/** The firmware's renderer, running in the browser. Positions are in strip lengths from the hub, with y down. */
+export class Wall {
+  readonly leds: Point[]
+  readonly strips: { from: Point; to: Point }[]
+  readonly animations: AnimationInfo[]
+
+  private constructor(private readonly wasm: Exports) {
+    this.leds = Array.from({ length: wasm.ledCount() }, (_, i) => ({ x: wasm.ledX(i), y: wasm.ledY(i) }))
+    this.strips = Array.from({ length: wasm.stripCount() }, (_, i) => ({
+      from: { x: wasm.stripEnd(i, 0), y: wasm.stripEnd(i, 1) },
+      to: { x: wasm.stripEnd(i, 2), y: wasm.stripEnd(i, 3) },
+    }))
+    this.animations = Array.from({ length: wasm.animationCount() }, (_, index) => {
+      const name = this.readString(wasm.animationNamePointer(index))
+      return { index, name, key: toKey(name), festive: wasm.isFestive(index) !== 0 }
+    })
+  }
+
+  /** Start the compiled firmware core, chromance.wasm. */
+  static async load(binary: ArrayBuffer): Promise<Wall> {
+    const module = await WebAssembly.compile(binary)
+    // The animations never touch the outside world. Any system calls the C++ library links in are for aborting.
+    const imports: Record<string, Record<string, () => never>> = {}
+    for (const { module: namespace, name } of WebAssembly.Module.imports(module)) {
+      imports[namespace] ??= {}
+      imports[namespace][name] = () => {
+        throw new Error(`Unexpected system call from the animation core: ${name}`)
+      }
+    }
+    const instance = await WebAssembly.instantiate(module, imports)
+    const wasm = instance.exports as unknown as Exports
+    wasm._initialize?.()
+    return new Wall(wasm)
+  }
+
+  choose(animation: AnimationInfo): void {
+    this.wasm.choose(animation.index)
+  }
+
+  /** Start again from power-on. The same seed always gives the same show. */
+  reset(seed: number): void {
+    this.wasm.reset(seed)
+  }
+
+  /** Advance by `dt` seconds and return the LED colours as consecutive r, g, b bytes. */
+  render(dt: number, secondsOfDay = currentSecondsOfDay()): Uint8Array {
+    this.wasm.setTimeOfDay(secondsOfDay)
+    this.wasm.render(dt)
+    return new Uint8Array(this.wasm.memory.buffer, this.wasm.pixelsPointer(), this.leds.length * 3)
+  }
+
+  private readString(pointer: number): string {
+    const bytes = new Uint8Array(this.wasm.memory.buffer, pointer)
+    return new TextDecoder().decode(bytes.slice(0, bytes.indexOf(0)))
+  }
+}

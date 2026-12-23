@@ -1,0 +1,71 @@
+# Chromance
+
+Firmware for an LED wall of 40 strips (560 APA102 LEDs) joined at 25 nodes, driven by an ESP32 and controlled from Home
+Assistant. Includes a browser simulator that runs the real animation code.
+
+## The layout
+
+Every strip is the same length, and together they outline 16 identical rhombi. The eye reads that as a stack of cubes.
+As seen from the front:
+
+```
+col  0    1    2    3    4    5    6
+row 0     2         1         0
+row 1 6        5         4         3
+row 2     9         8         7
+row 3 13       12        11        10
+row 4     16       [15]       14
+row 5          18        17
+row 6     21        20        19
+row 7          23        22
+row 8               24
+```
+
+- **Node 15 is the exact centre**, and the only node where six strips meet.
+- **Cube corners** are the eight nodes with three strips 120° apart: 7, 8, 9, 11, 12, 17, 18 and 20.
+- **The wall is wider than it is tall**: 5.2 strips by 4. Rows are half a strip apart, columns √3/2 of a strip.
+- **Everything is two or three hops from the centre**, apart from the nodes right next to it and the top outer corners
+  (3 and 6), which are four.
+
+Animations never deal with wiring. `Layout` gives every LED a position, distance and bearing from the centre, in strip
+lengths and turns. The wiring tables in `layout.cpp` are checked at compile time.
+
+**Check it on your wall:** choose "Layout Test" in Home Assistant. Red should be on your left, blue on your right, with
+green in the centre. If red is on the right, set `kMirrored` to `true` in `layout.cpp`.
+
+## Structure
+
+| Path | What it is |
+| --- | --- |
+| `lib/ChromanceCore` | Layout, animations, playlists and transitions. Plain C++17 with no Arduino code. |
+| `src` | The ESP32 side: LED output, WiFi, updates, Home Assistant, button and clock. |
+| `simulator` | Web page that runs `ChromanceCore` as WebAssembly. |
+| `test` | Tests for `ChromanceCore`. They run on your computer. |
+
+Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
+atomic value (`src/scene_link.h`).
+
+## Commands
+
+Copy `src/secrets.h.template` to `src/secrets.h` first, and fill it in.
+
+```sh
+pio run -e esp32dev-usb -t upload   # first flash, over USB
+pio run -t upload                   # after that, over WiFi
+pio test -e native                  # tests
+
+cd simulator
+bun install
+bun run dev                         # needs uv or zig, to compile the C++
+bun run snapshot rain 1 2.5 4       # draw those moments to a PNG, no browser needed
+```
+
+Settings are in `src/config.h`. To print the frame rate over serial, add `-DCHROMANCE_PROFILE` to `build_flags`.
+
+## Adding an animation
+
+1. Write a class with a `render(stage, frame, dt)` method in `lib/ChromanceCore/src/chromance/animations`.
+2. Register it in `catalog.h` and `catalog.cpp`. The steps are at the top of `catalog.h`.
+3. Check it with `bun run snapshot <name> --every 0.5`, which draws a sheet of frames in a few seconds. The top of
+   `simulator/scripts/snapshot.ts` lists the options.
+4. Run the simulator. The new animation has a button there, and becomes an option in Home Assistant when flashed.
