@@ -476,6 +476,11 @@ void test_cube_zip_visits_every_cube_evenly() {
   }
 }
 
+void test_fast_square_root() {
+  for (float v = 1e-6f; v < 100.0f; v *= 1.07f) TEST_ASSERT_FLOAT_WITHIN(2e-5f * std::sqrt(v), std::sqrt(v), fastSqrt(v));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, fastSqrt(0.0f));
+}
+
 void test_animations_are_found_by_exact_name() {
   for (int i = 0; i < kAnimationCount; i++) {
     TEST_ASSERT_EQUAL(i, static_cast<int>(findAnimation(kAnimationNames[i], std::strlen(kAnimationNames[i]))));
@@ -657,6 +662,7 @@ int main() {
   RUN_TEST(test_scene_survives_packing);
   RUN_TEST(test_cycle_follows_playlist_across_clock_wrap);
   RUN_TEST(test_choosing_stops_the_cycle_and_restarts);
+  RUN_TEST(test_fast_square_root);
   RUN_TEST(test_animations_are_found_by_exact_name);
   RUN_TEST(test_seasons_start_and_end_on_the_right_days);
   RUN_TEST(test_season_picks_the_playlist);

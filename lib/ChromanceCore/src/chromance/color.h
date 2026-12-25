@@ -55,8 +55,8 @@ constexpr Color mix(const Color& a, const Color& b, float t) {
 inline Color mixLight(const Color& a, const Color& b, float t) {
   if (t <= 0.0f) return a;
   if (t >= 1.0f) return b;
-  return {std::sqrt(lerp(a.r * a.r, b.r * b.r, t)), std::sqrt(lerp(a.g * a.g, b.g * b.g, t)),
-          std::sqrt(lerp(a.b * a.b, b.b * b.b, t))};
+  return {fastSqrt(lerp(a.r * a.r, b.r * b.r, t)), fastSqrt(lerp(a.g * a.g, b.g * b.g, t)),
+          fastSqrt(lerp(a.b * a.b, b.b * b.b, t))};
 }
 
 /// Fully saturated colour for a hue in turns (any value; it wraps). Follows FastLED's "rainbow" hue spacing, which
