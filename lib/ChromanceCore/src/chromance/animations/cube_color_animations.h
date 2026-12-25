@@ -51,4 +51,25 @@ class CubeSpin : public Animation {
   float hue_ = 0.0f;
 };
 
+/// The outlines of three separate cubes swing round one way, overshoot, settle and swing back, like toys on a twisted
+/// string.
+class CubeSwing : public Animation {
+ public:
+  void start(Stage& stage) override;
+  void render(Stage& stage, Frame& frame, float dt) override;
+
+ private:
+  static constexpr int kCubes = 3;
+  static constexpr int kOutlineLeds = 6 * kLedsPerStrip;
+
+  struct Outline {
+    std::array<int16_t, kOutlineLeds> leds{};
+    std::array<float, kOutlineLeds> bearings{};
+  };
+
+  std::array<Outline, kCubes> outlines_;
+  float clock_ = 0.0f;
+  float hue_ = 0.0f;
+};
+
 }  // namespace chromance

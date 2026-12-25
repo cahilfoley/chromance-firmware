@@ -267,7 +267,8 @@ void test_every_animation_draws() {
 void test_moving_edges_are_soft() {
   // No LED may jump by more than a tenth of its full light within one frame. Snowflake's rings used to appear at once.
   for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
-                               AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack}) {
+                               AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
+                               AnimationId::CubeSwing, AnimationId::CubeZip}) {
     const auto renderer = std::make_unique<Renderer>(42);
     auto last = renderer->pixels();
     int biggest = 0;
@@ -409,9 +410,9 @@ void test_cycle_follows_playlist_across_clock_wrap() {
   for (uint32_t i = 0; i < 20; i++) {
     const uint32_t now = start + i * Show::kCycleMillis;
     show.tick(now);
-    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % 7]);
+    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % std::size(kEverydayPlaylist)]);
     show.tick(now + Show::kCycleMillis - 1);
-    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % 7]);
+    TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[i % std::size(kEverydayPlaylist)]);
   }
 }
 
@@ -461,8 +462,10 @@ void test_animations_are_found_by_exact_name() {
 void test_seasons_start_and_end_on_the_right_days() {
   TEST_ASSERT_TRUE(seasonOn(11, 30) == Season::Everyday);
   TEST_ASSERT_TRUE(seasonOn(12, 1) == Season::Christmas);
-  TEST_ASSERT_TRUE(seasonOn(12, 31) == Season::Christmas);
-  TEST_ASSERT_TRUE(seasonOn(1, 1) == Season::Everyday);
+  TEST_ASSERT_TRUE(seasonOn(12, 30) == Season::Christmas);
+  TEST_ASSERT_TRUE(seasonOn(12, 31) == Season::NewYear);
+  TEST_ASSERT_TRUE(seasonOn(1, 1) == Season::NewYear);
+  TEST_ASSERT_TRUE(seasonOn(1, 2) == Season::Everyday);
   TEST_ASSERT_TRUE(seasonOn(1, 23) == Season::Everyday);
   TEST_ASSERT_TRUE(seasonOn(1, 24) == Season::AustraliaDay);
   TEST_ASSERT_TRUE(seasonOn(1, 28) == Season::AustraliaDay);

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "chromance/animation.h"
-#include "chromance/strip_graph.h"
 
 namespace chromance {
 
@@ -48,30 +47,6 @@ class AustralianFlag : public Animation {
   std::array<Color, kLedCount> cloth_{};  ///< The flag lying flat.
   float wind_ = 0.0f;
   float twinkle_ = 0.0f;
-};
-
-/// Green and gold rockets climb the strips and burst.
-class AussieFireworks : public Animation {
- public:
-  void start(Stage& stage) override;
-  void render(Stage& stage, Frame& frame, float dt) override;
-
- private:
-  static constexpr int kShells = 3;
-  static constexpr int kClimb = 3;  ///< Strips from launch to burst.
-  struct Shell {
-    std::array<int8_t, kClimb> strips{};
-    int climb = 0;
-    int node = 0;         ///< Where it bursts.
-    float clock = 0.0f;   ///< Seconds since launch. Negative while waiting.
-    Color color;
-    DistanceField fromBurst;
-  };
-
-  void launch(Stage& stage, Shell& shell, float delay);
-
-  std::array<Shell, kShells> shells_;
-  int count_ = 0;
 };
 
 }  // namespace chromance

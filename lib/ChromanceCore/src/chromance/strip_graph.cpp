@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 namespace chromance {
 
@@ -12,14 +13,26 @@ int8_t stripBetween(const Layout& layout, int a, int b) {
   return Node::kNoStrip;
 }
 
-int8_t randomWayDown(Stage& stage, int node) {
+namespace {
+
+int8_t randomWay(Stage& stage, int node, std::initializer_list<Direction> directions) {
   int8_t choice = Node::kNoStrip;
   int options = 0;
-  for (const Direction d : {Direction::DownLeft, Direction::Down, Direction::DownRight}) {
+  for (const Direction d : directions) {
     const int8_t strip = stage.layout.nodes[node].strip(d);
     if (strip != Node::kNoStrip && stage.random.below(++options) == 0) choice = strip;
   }
   return choice;
+}
+
+}  // namespace
+
+int8_t randomWayDown(Stage& stage, int node) {
+  return randomWay(stage, node, {Direction::DownLeft, Direction::Down, Direction::DownRight});
+}
+
+int8_t randomWayUp(Stage& stage, int node) {
+  return randomWay(stage, node, {Direction::UpLeft, Direction::Up, Direction::UpRight});
 }
 
 void paintSpan(Frame& frame, const Strip& strip, int node, float from, float to, const Color& color) {

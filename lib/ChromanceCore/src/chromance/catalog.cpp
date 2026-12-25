@@ -63,7 +63,7 @@ Animation& Catalog::load(AnimationId id) {
       case AnimationId::CandyStripes:
         return make<CandyStripes>();
       case AnimationId::CubeZip:
-        return make<CubeZip>();
+        return make<CubeZip>(kRainbowZip);
       case AnimationId::CubeStack:
         return make<CubeStack>();
       case AnimationId::CubeDisco:
@@ -79,7 +79,15 @@ Animation& Catalog::load(AnimationId id) {
       case AnimationId::AustralianFlag:
         return make<AustralianFlag>();
       case AnimationId::AussieFireworks:
-        return make<AussieFireworks>();
+        return make<Fireworks>(kAustraliaFireworks);
+      case AnimationId::ChristmasCubeZip:
+        return make<CubeZip>(kChristmasZip);
+      case AnimationId::NewYearFireworks:
+        return make<Fireworks>(kNewYearFireworks);
+      case AnimationId::Champagne:
+        return make<Champagne>();
+      case AnimationId::CubeSwing:
+        return make<CubeSwing>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

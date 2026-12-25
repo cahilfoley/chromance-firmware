@@ -30,12 +30,13 @@ EXPORT(stripCount) int stripCount() { return kStripCount; }
 EXPORT(animationCount) int animationCount() { return kAnimationCount; }
 EXPORT(animationNamePointer) const char* animationNamePointer(int index) { return kAnimationNames[index]; }
 
-/// Which list an animation belongs in: 0 everyday, 1 Christmas, 2 Australia Day, 3 on trial.
+/// Which list an animation belongs in: 0 everyday, 1 Christmas, 2 Australia Day, 3 on trial, 4 New Year.
 EXPORT(animationGroup) int animationGroup(int index) {
   const auto isIn = [index](const auto& list) {
     return std::any_of(std::begin(list), std::end(list), [index](AnimationId id) { return static_cast<int>(id) == index; });
   };
-  return isIn(kChristmasPlaylist) ? 1 : isIn(kAustraliaPlaylist) ? 2 : isIn(kCandidates) ? 3 : 0;
+  if (isIn(kEverydayPlaylist)) return 0;  // some of these also turn up in a season
+  return isIn(kChristmasPlaylist) ? 1 : isIn(kAustraliaPlaylist) ? 2 : isIn(kCandidates) ? 3 : isIn(kNewYearPlaylist) ? 4 : 0;
 }
 
 /// LED positions, in strip lengths from the hub. y points down.

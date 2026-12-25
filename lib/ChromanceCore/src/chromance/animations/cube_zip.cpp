@@ -1,6 +1,7 @@
 #include "chromance/animations/cube_zip.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include "chromance/theme.h"
 
@@ -8,10 +9,9 @@ namespace chromance {
 namespace {
 
 constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
-constexpr float kCollapseSeconds = 0.6f;
-constexpr float kZipSecondsPerStrip = 0.13f;
-constexpr float kDrawSeconds = 0.75f;
-constexpr float kRestSeconds = 0.8f;
+/// The light speeds up until it is halfway along the path, then slows down for the rest of the trip.
+constexpr float kSpeedUpSeconds = 0.9f;
+constexpr float kSlowDownSeconds = 1.15f;
 constexpr float kSoftness = 0.25f;                  // strips
 constexpr float kFullReach = 2.0f + kSoftness;  // the far corners of a cube are two strips from its middle
 
@@ -37,21 +37,44 @@ void drawCube(const Layout& layout, Frame& frame, const CubeShape& cube, float r
 
 }  // namespace
 
+const CubeZip::Config kRainbowZip = {nullptr, 0};
+const CubeZip::Config kChristmasZip = {palette::kChristmasCubes, static_cast<int>(std::size(palette::kChristmasCubes))};
+
+Color CubeZip::nextColor() {
+  if (config_.colorCount > 0) return config_.colors[colorIndex_++ % config_.colorCount];
+  hue_ = fract(hue_ + 0.17f);
+  return themedRainbow(hue_);
+}
+
 void CubeZip::start(Stage& stage) {
   hue_ = stage.random.between(0.0f, 1.0f);
   to_ = cubeAt(stage.layout, stage.layout.cubeCorners[stage.random.below(stage.layout.cubeCornerCount)]);
   from_ = to_;
-  toColor_ = fromColor_ = themedRainbow(hue_);
+  toColor_ = fromColor_ = nextColor();
   pathLength_ = 0;
-  clock_ = kCollapseSeconds;  // the first cube has nowhere to come from, so it just draws itself
+  clock_ = kSpeedUpSeconds;  // the first cube has nowhere to come from, so it just draws itself
+}
+
+float CubeZip::travelled() const {
+  // Collapsing, zipping and drawing are one movement, so the light never stops on the way. It starts as gently as a cubic
+  // curve, and ends on an exponential one: steep at first, then creeping closer without ever quite stopping. The two meet
+  // at the same speed.
+  const float path = static_cast<float>(pathLength_);
+  const float speedingUp = kFullReach + 0.5f * path;
+  if (clock_ < kSpeedUpSeconds) {
+    const float t = clock_ / kSpeedUpSeconds;
+    return speedingUp * t * t * t;
+  }
+  const float slowingDown = kFullReach + 0.5f * path + 0.03f;  // aim a hair too far, or the outline would never close
+  const float topSpeed = 3.0f * speedingUp / kSpeedUpSeconds;
+  return speedingUp + slowingDown * (1.0f - std::exp2(-1.442695f * (topSpeed / slowingDown) * (clock_ - kSpeedUpSeconds)));
 }
 
 void CubeZip::aim(Stage& stage) {
   const Layout& layout = stage.layout;
   from_ = to_;
   fromColor_ = toColor_;
-  hue_ = fract(hue_ + 0.17f);
-  toColor_ = themedRainbow(hue_);
+  toColor_ = nextColor();
 
   // Two strips is hardly a zip, so try for something further away.
   int corner = from_.corner;
@@ -78,28 +101,22 @@ void CubeZip::aim(Stage& stage) {
 }
 
 void CubeZip::render(Stage& stage, Frame& frame, float dt) {
-  const auto zipSeconds = [this] { return kZipSecondsPerStrip * static_cast<float>(pathLength_); };
   clock_ += dt;
-  if (clock_ > kCollapseSeconds + zipSeconds() + kDrawSeconds + kRestSeconds) {
+  if (clock_ > kSpeedUpSeconds + kSlowDownSeconds) {
     aim(stage);
     clock_ = 0.0f;
   }
   frame.clear();
 
-  const float collapse = clamp01(clock_ / kCollapseSeconds);
-  if (collapse < 1.0f) drawCube(stage.layout, frame, from_, kFullReach * (1.0f - collapse * collapse), fromColor_);
+  const float path = static_cast<float>(pathLength_);
+  const float head = travelled() - kFullReach;  // along the path. Negative while the cube is still collapsing.
+  if (head < 0.0f) drawCube(stage.layout, frame, from_, -head, fromColor_);
+  if (head > path) drawCube(stage.layout, frame, to_, std::min(head - path, kFullReach), toColor_);
 
-  const float sinceArrival = clock_ - kCollapseSeconds - zipSeconds();
-  const float drawn = clamp01(sinceArrival / kDrawSeconds);
-  if (drawn > 0.0f) {
-    drawCube(stage.layout, frame, to_, kFullReach * (1.0f - (1.0f - drawn) * (1.0f - drawn)), toColor_);
-  }
-
-  // The spark keeps going at the same speed past the end, so that its tail follows it into the new cube.
-  const float head = (clock_ - kCollapseSeconds) / kZipSecondsPerStrip;
+  // The spark. Its tail follows it into the new cube.
   constexpr float kTail = 1.6f;
-  if (head <= 0.0f || head > static_cast<float>(pathLength_) + kTail) return;
-  const Color color = mix(fromColor_, toColor_, clamp01(head / static_cast<float>(std::max(pathLength_, 1))));
+  if (head <= 0.0f || head > path + kTail) return;
+  const Color color = mix(fromColor_, toColor_, clamp01(head / std::max(path, 1.0f)));
   for (int p = 0; p < pathLength_; p++) {
     for (int i = 0; i < kLedsPerStrip; i++) {
       const float behind = head - static_cast<float>(p) - static_cast<float>(i + 1) / kPitches;

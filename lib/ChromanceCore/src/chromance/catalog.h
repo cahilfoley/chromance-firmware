@@ -14,6 +14,7 @@
 #include <variant>
 
 #include "chromance/animations/australia_animations.h"
+#include "chromance/animations/celebration_animations.h"
 #include "chromance/animations/christmas_animations.h"
 #include "chromance/animations/clock.h"
 #include "chromance/animations/cube_animations.h"
@@ -63,6 +64,10 @@ enum class AnimationId : uint8_t {
   UnionJack,
   AustralianFlag,
   AussieFireworks,
+  ChristmasCubeZip,
+  NewYearFireworks,
+  Champagne,
+  CubeSwing,
   LayoutTest,
   Count,
 };
@@ -75,7 +80,8 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Cube Hop",      "Rain",              "Lightning",         "Snake",            "Circuit",      "Clock",
     "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Cube Zip",
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
-    "Australian Flag", "Aussie Fireworks", "Layout Test",
+    "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
+    "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -86,15 +92,21 @@ AnimationId findAnimation(const char* name, size_t length);
 
 /// Automatic cycle for most of the year. Rainbow Wave repeats because each visit shows a different style.
 constexpr AnimationId kEverydayPlaylist[] = {
-    AnimationId::StarTwinkle, AnimationId::RandomPulses,    AnimationId::RainbowWave, AnimationId::CubePulses,
-    AnimationId::RainbowWave, AnimationId::StarburstPulses, AnimationId::RainbowWave,
+    AnimationId::StarTwinkle, AnimationId::CubeZip,     AnimationId::RandomPulses, AnimationId::RainbowWave,
+    AnimationId::CubeStack,   AnimationId::CubePulses,  AnimationId::RainbowWave,  AnimationId::CubeSpin,
+    AnimationId::StarburstPulses, AnimationId::RainbowWave, AnimationId::CubeDisco,
 };
 /// Automatic cycle during December.
 constexpr AnimationId kChristmasPlaylist[] = {
     AnimationId::ChristmasTree, AnimationId::Snowfall,        AnimationId::FairyLights,  AnimationId::CandyCanePulses,
+    AnimationId::ChristmasCubeZip,
     AnimationId::Snowflake,     AnimationId::ChristmasSparkle, AnimationId::CandyStripes, AnimationId::FestiveWave,
 };
 
+/// Automatic cycle on New Year's Eve and New Year's Day.
+constexpr AnimationId kNewYearPlaylist[] = {
+    AnimationId::NewYearFireworks, AnimationId::Champagne, AnimationId::NewYearFireworks, AnimationId::CubeDisco,
+};
 /// Automatic cycle around the 26th of January.
 constexpr AnimationId kAustraliaPlaylist[] = {
     AnimationId::AustralianFlag, AnimationId::GreenAndGold,    AnimationId::GoldenWattle,
@@ -102,7 +114,7 @@ constexpr AnimationId kAustraliaPlaylist[] = {
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
 constexpr AnimationId kCandidates[] = {
-    AnimationId::CubeZip, AnimationId::CubeStack, AnimationId::CubeDisco, AnimationId::CubeSpin,
+    AnimationId::CubeSwing,
 };
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
@@ -127,8 +139,8 @@ class Catalog {
 
   std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
-               FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, GoldenWattle, UnionJack,
-               AustralianFlag, AussieFireworks, LayoutTest>
+               FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
+               UnionJack, AustralianFlag, Fireworks, Champagne, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };

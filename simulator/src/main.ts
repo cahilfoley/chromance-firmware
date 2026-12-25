@@ -10,7 +10,8 @@ function element<T extends HTMLElement>(id: string): T {
 
 /** The groups in the order they are listed. */
 const GROUPS: [Group, string][] = [
-  ['trial', 'New cubes to choose from'],
+  ['trial', 'New: keep it?'],
+  ['newYear', 'New Year'],
   ['australia', 'Australia Day'],
   ['christmas', 'Christmas'],
   ['everyday', 'Everyday'],
@@ -18,6 +19,10 @@ const GROUPS: [Group, string][] = [
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
+  cubeSwing: 'Three cube outlines swing round one way, overshoot, settle and swing back.',
+  newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
+  champagne: 'Bubbles rise through gold and pop at the top.',
+  christmasCubeZip: 'Cube Zip in red, green, white and gold.',
   cubeZip: 'A cube collapses into its middle, zips somewhere else and draws itself again.',
   cubeStack: 'Cubes fill with colour from the bottom up, light sweeps over them, then they drain.',
   cubeDisco: 'Every cube has its own colour, and a few swap on each beat.',
@@ -26,7 +31,7 @@ const NOTES: Record<string, string> = {
   goldenWattle: 'Gold blossoms open and fade on green branches.',
   unionJack: 'The crosses on blue, rippling like cloth.',
   australianFlag: 'The Jack and the big star on the left, the Southern Cross on the right.',
-  aussieFireworks: 'Green and gold rockets climb the strips and burst.',
+  aussieFireworks: 'Green and gold rockets climb the strips, burst and crackle.',
   candyCanePulses: 'White, green and red now leave together.',
 }
 

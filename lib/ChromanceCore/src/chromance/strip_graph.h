@@ -24,6 +24,9 @@ int8_t stripBetween(const Layout& layout, int a, int b);
 /// A random strip leading down from a node, or Node::kNoStrip at the bottom of the wall.
 int8_t randomWayDown(Stage& stage, int node);
 
+/// A random strip leading up from a node, or Node::kNoStrip at the top of the wall.
+int8_t randomWayUp(Stage& stage, int node);
+
 /// Light the stretch between two positions on a strip, measured in LED pitches from `node`. Each LED is lit in
 /// proportion to how much of it is covered, so movement is smooth and leaves the same light at any frame rate.
 void paintSpan(Frame& frame, const Strip& strip, int node, float from, float to, const Color& color);
