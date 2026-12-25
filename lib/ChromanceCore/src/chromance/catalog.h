@@ -71,7 +71,6 @@ enum class AnimationId : uint8_t {
   CubeSwing,
   SpookyPulses,
   SpiderWeb,
-  RedbackSpider,
   PumpkinHead,
   Kangaroo,
   LayoutTest,
@@ -87,7 +86,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Cube Zip",
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
-    "Spooky Pulses", "Spider Web",        "Redback Spider",    "Pumpkin Head",     "Kangaroo",
+    "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
     "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
@@ -121,7 +120,7 @@ constexpr AnimationId kAustraliaPlaylist[] = {
 };
 /// Automatic cycle in the last week of October.
 constexpr AnimationId kHalloweenPlaylist[] = {
-    AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::RedbackSpider, AnimationId::SpiderWeb,
+    AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
 constexpr AnimationId kCandidates[] = {
@@ -151,7 +150,7 @@ class Catalog {
   std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
-               UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, RedbackSpider, PumpkinHead,
+               UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
                Kangaroo, LayoutTest>
       slot_;
   Animation* current_ = nullptr;

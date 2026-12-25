@@ -29,28 +29,6 @@ class SpiderWeb : public Animation {
   float sway_ = 0.0f;
 };
 
-/// A redback spider that fills the wall. The bottom cube is its body, with the red stripe down the middle.
-class RedbackSpider : public Animation {
- public:
-  void start(Stage& stage) override;
-  void render(Stage& stage, Frame& frame, float dt) override;
-
- private:
-  enum class Part : uint8_t { None, Leg, Body, Stripe, Head };
-  struct Piece {
-    Part part = Part::None;
-    int8_t from = 0;     ///< The end nearest to the head.
-    int8_t reach = 0;    ///< Strips between the head and that end.
-    float beat = 0.0f;   ///< When this leg steps, in turns.
-  };
-
-  std::array<Piece, kStripCount> pieces_;
-  float walk_ = 0.0f;
-  float breath_ = 0.0f;
-  float untilStartle_ = 5.0f;
-  float startle_ = 10.0f;  ///< Seconds since it last reared up.
-};
-
 /// A jack-o'-lantern as big as the wall, lit by a flickering candle. It winks now and then.
 class PumpkinHead : public Animation {
  public:

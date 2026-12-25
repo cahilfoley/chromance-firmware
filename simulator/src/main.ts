@@ -22,9 +22,8 @@ const GROUPS: [Group, string][] = [
 const NOTES: Record<string, string> = {
   cubeSwing: 'Lit edges swing round three cubes together, one way and then the other.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
-  spookyPulses: 'Orange and purple pulses leave together.',
+  spookyPulses: 'Bursts take turns: all orange, then all purple.',
   spiderWeb: 'A web spins itself from the centre, then a spider scuttles about and makes it tremble.',
-  redbackSpider: 'The bottom cube is its body, with the red stripe. It creeps, and sometimes rears up.',
   pumpkinHead: 'A giant jack-o\'-lantern with a flickering candle. Watch for the wink.',
   champagne: 'Bubbles rise through gold and pop at the top.',
   christmasCubeZip: 'Cube Zip in red, green, white and gold.',

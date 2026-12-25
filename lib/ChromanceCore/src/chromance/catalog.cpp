@@ -92,8 +92,6 @@ Animation& Catalog::load(AnimationId id) {
         return make<WanderingPulses>(kSpookyPulses);
       case AnimationId::SpiderWeb:
         return make<SpiderWeb>();
-      case AnimationId::RedbackSpider:
-        return make<RedbackSpider>();
       case AnimationId::PumpkinHead:
         return make<PumpkinHead>();
       case AnimationId::Kangaroo:

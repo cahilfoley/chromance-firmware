@@ -20,8 +20,10 @@ const WanderingPulses::Config kCandyCanePulses = {
 
 const WanderingPulses::Config kGreenAndGold = {
     palette::kAustralia, static_cast<int>(std::size(palette::kAustralia)), 1.6f, 2.8f, 4.9f, 6.3f, true};
+// Light from two pulses adds up, and orange and purple make a pinkish red. So one colour per burst, and each burst has all
+// but gone before the next one leaves.
 const WanderingPulses::Config kSpookyPulses = {
-    palette::kHalloween, static_cast<int>(std::size(palette::kHalloween)), 1.7f, 3.0f, 4.9f, 6.3f, true};
+    palette::kHalloween, static_cast<int>(std::size(palette::kHalloween)), 2.5f, 2.8f, 4.9f, 6.3f, false};
 
 void PulseAnimation::start(Stage&) {
   pulses_.clear();
