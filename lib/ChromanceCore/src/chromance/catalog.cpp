@@ -103,9 +103,7 @@ Animation& Catalog::load(AnimationId id) {
       case AnimationId::ChristmasCubeThread:
         return make<CubeThread>(kChristmasTour);
       case AnimationId::Murmuration:
-        return make<ParticleShapes>(ParticleShapes::Flow::Murmuration);
-      case AnimationId::Shoal:
-        return make<ParticleShapes>(ParticleShapes::Flow::Shoal);
+        return make<Murmuration>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

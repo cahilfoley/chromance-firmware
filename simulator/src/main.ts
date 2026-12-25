@@ -23,7 +23,6 @@ const NOTES: Record<string, string> = {
   cubeThread: 'A cube\'s outline unwinds into one long thread and winds itself around another cube.',
   christmasCubeThread: 'Cube Thread in red, green, white and gold.',
   murmuration: 'Particles make a shape, take off as a flock and settle into the next. They fly over the gaps.',
-  shoal: 'Particles make a shape, then stream along the strips into the next one.',
   cubeSwing: 'Lit edges swing round three cubes together, one way and then the other, never quite stopping.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
   spookyPulses: 'Bursts take turns: all orange, then all purple.',

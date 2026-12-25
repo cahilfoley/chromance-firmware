@@ -24,7 +24,7 @@
 #include "chromance/animations/front_animations.h"
 #include "chromance/animations/halloween_animations.h"
 #include "chromance/animations/live_draw.h"
-#include "chromance/animations/particle_shapes.h"
+#include "chromance/animations/murmuration.h"
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/snake.h"
 #include "chromance/animations/twinkle.h"
@@ -80,7 +80,6 @@ enum class AnimationId : uint8_t {
   CubeThread,
   ChristmasCubeThread,
   Murmuration,
-  Shoal,
   LayoutTest,
   Count,
 };
@@ -96,7 +95,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
     "Live Draw",
-    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "Shoal",            "Layout Test",
+    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -134,7 +133,7 @@ constexpr AnimationId kHalloweenPlaylist[] = {
     AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
-constexpr std::array<AnimationId, 2> kCandidates = {AnimationId::Murmuration, AnimationId::Shoal};
+constexpr std::array<AnimationId, 1> kCandidates = {AnimationId::Murmuration};
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
 /// adding more costs next to nothing. No heap allocation.
@@ -158,7 +157,7 @@ class Catalog {
 
   std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
-               FairyLights, Snowflake, CandyStripes, CubeZip, CubeThread, ParticleShapes, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
+               FairyLights, Snowflake, CandyStripes, CubeZip, CubeThread, Murmuration, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
                Kangaroo, LiveDraw, LayoutTest>
       slot_;

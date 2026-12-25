@@ -489,20 +489,17 @@ void test_cube_zip_visits_every_cube_evenly() {
 }
 
 void test_particles_settle_into_a_shape() {
-  // Some used to get stuck at the joints. Once settled, only the strips of the shape are lit.
-  for (const AnimationId id : kCandidates) {
-    const auto renderer = std::make_unique<Renderer>(5);
-    for (int visit = 0; visit < 8; visit++) {
-      run(*renderer, sceneFor(id), visit == 0 ? 5.2f : 5.8f, 200.0f);
-      int lit = 0;
-      for (int s = 0; s < kStripCount; s++) {
-        const Strip& strip = renderer->layout().strips[s];
-        const Light& middle = renderer->pixels()[strip.ledFromTop(6)];
-        const Light& next = renderer->pixels()[strip.ledFromTop(7)];
-        if (middle.r + middle.g + middle.b + next.r + next.g + next.b > 2000) lit++;
-      }
-      TEST_ASSERT_TRUE_MESSAGE(lit == 9 || lit == 12 || lit == 16, animationName(id));
+  // Once settled, only the strips of the shape are lit.
+  const auto renderer = std::make_unique<Renderer>(5);
+  for (int visit = 0; visit < 8; visit++) {
+    run(*renderer, sceneFor(AnimationId::Murmuration), visit == 0 ? 5.2f : 5.8f, 200.0f);
+    int lit = 0;
+    for (const Strip& strip : renderer->layout().strips) {
+      const Light& middle = renderer->pixels()[strip.ledFromTop(6)];
+      const Light& next = renderer->pixels()[strip.ledFromTop(7)];
+      if (middle.r + middle.g + middle.b + next.r + next.g + next.b > 2000) lit++;
     }
+    TEST_ASSERT_TRUE(lit == 9 || lit == 12 || lit == 16);
   }
 }
 

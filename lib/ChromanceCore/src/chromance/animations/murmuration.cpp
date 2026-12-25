@@ -1,4 +1,4 @@
-#include "chromance/animations/particle_shapes.h"
+#include "chromance/animations/murmuration.h"
 
 #include <algorithm>
 #include <cmath>
@@ -47,7 +47,7 @@ int row(float y) { return static_cast<int>((y + 2.375f) * (1.0f / kCell)); }
 }  // namespace
 
 /// Sort the LEDs into squares, so that a particle only has to look at the few that are close to it.
-void ParticleShapes::sortLeds(const Layout& layout) {
+void Murmuration::sortLeds(const Layout& layout) {
   int next = 0;
   for (int cell = 0; cell < kColumns * kRows; cell++) {
     firstLed_[cell] = static_cast<int16_t>(next);
@@ -59,22 +59,11 @@ void ParticleShapes::sortLeds(const Layout& layout) {
   firstLed_[kColumns * kRows] = static_cast<int16_t>(next);
 }
 
-Point ParticleShapes::pointAt(const Layout& layout, const Place& place) {
-  const Strip& strip = layout.strips[place.strip];
-  return blend(layout.nodes[strip.topNode].position, layout.nodes[strip.bottomNode].position, place.down);
-}
-
-void ParticleShapes::start(Stage& stage) {
+void Murmuration::start(Stage& stage) {
   const Layout& layout = stage.layout;
   sortLeds(layout);
-  for (int from = 0; from < kNodeCount; from++) {
-    DistanceField field;
-    field.measure(layout, from);
-    for (int to = 0; to < kNodeCount; to++) steps_[from][to] = static_cast<uint8_t>(field.node(to) + 0.5f);
-  }
   for (Particle& p : particles_) {
-    p.at = {static_cast<int8_t>(stage.random.below(kStripCount)), stage.random.between(0.05f, 0.95f)};
-    p.position = pointAt(layout, p.at);
+    p.position = layout.leds[stage.random.below(kLedCount)].position;
     p.shade = stage.random.between(-1.0f, 1.0f);
     p.phase = stage.random.between(0.0f, 1.0f);
   }
@@ -82,19 +71,7 @@ void ParticleShapes::start(Stage& stage) {
   nextShape(stage);
 }
 
-/// Strips to travel from one place to another.
-float ParticleShapes::stepsBetween(const Layout& layout, const Place& a, const Place& b) const {
-  if (a.strip == b.strip) return std::fabs(a.down - b.down);
-  const Strip& from = layout.strips[a.strip];
-  const Strip& to = layout.strips[b.strip];
-  const float intoTop = std::min(a.down + static_cast<float>(steps_[from.topNode][to.topNode]),
-                                 1.0f - a.down + static_cast<float>(steps_[from.bottomNode][to.topNode]));
-  const float intoBottom = std::min(a.down + static_cast<float>(steps_[from.topNode][to.bottomNode]),
-                                    1.0f - a.down + static_cast<float>(steps_[from.bottomNode][to.bottomNode]));
-  return std::min(intoTop + b.down, intoBottom + 1.0f - b.down);
-}
-
-void ParticleShapes::nextShape(Stage& stage) {
+void Murmuration::nextShape(Stage& stage) {
   const Layout& layout = stage.layout;
   lastShape_ = shape_;
   shape_ = (shape_ + 1) % kShapeCount;
@@ -102,19 +79,20 @@ void ParticleShapes::nextShape(Stage& stage) {
   const Shape& shape = kShapes[shape_];
 
   // Space the places out evenly. Each goes to the closest of a few particles, so that most don't have to cross the whole
-  // wall, but there is still plenty of traffic.
+  // wall, but they still mingle.
   constexpr int kTries = 5;
   for (int i = 0; i < kParticles; i++) {
     const float along = (static_cast<float>(i) + 0.5f) * static_cast<float>(shape.edgeCount) / static_cast<float>(kParticles);
     const int edge = static_cast<int>(along);
-    const int8_t strip = stripBetween(layout, shape.edges[edge][0], shape.edges[edge][1]);
-    const float down = along - static_cast<float>(edge);
-    const Place place = {strip, layout.strips[strip].topNode == shape.edges[edge][0] ? down : 1.0f - down};
+    const Point place = blend(layout.nodes[shape.edges[edge][0]].position, layout.nodes[shape.edges[edge][1]].position,
+                              along - static_cast<float>(edge));
     int best = i;
     float shortest = 1e9f;
     for (int attempt = 0; attempt < kTries; attempt++) {
       const int candidate = i + stage.random.below(kParticles - i);
-      const float distance = stepsBetween(layout, particles_[candidate].at, place);
+      const float dx = particles_[candidate].position.x - place.x;
+      const float dy = particles_[candidate].position.y - place.y;
+      const float distance = dx * dx + dy * dy;
       if (distance < shortest) {
         shortest = distance;
         best = candidate;
@@ -133,8 +111,6 @@ void ParticleShapes::nextShape(Stage& stage) {
     p.delay = 0.8f * side + stage.random.between(0.0f, 0.25f);
     p.from = p.position;
     p.arrived = 0.0f;
-    p.speed = 0.0f;
-    p.heading = kUndecided;
     const float angle = stage.random.between(0.0f, 1.0f);
     const float radius = 1.05f * fastSqrt(stage.random.between(0.0f, 1.0f));
     p.inFlock = {radius * sinTurns(angle), 0.7f * radius * sinTurns(angle + 0.25f)};
@@ -143,65 +119,13 @@ void ParticleShapes::nextShape(Stage& stage) {
   flockVia_ = {turn_ * 1.5f, stage.random.between(-0.6f, 0.6f)};
 }
 
-/// Swim one step closer to the target, along the strips.
-void ParticleShapes::swim(Stage& stage, Particle& p, float dt) {
-  if (clock_ < p.delay) return;
-  const Layout& layout = stage.layout;
-  const float left = stepsBetween(layout, p.at, p.target);
-  const float topSpeed = 2.5f + 0.5f * p.shade;
-  const float wanted = std::min(topSpeed, 3.5f * left);  // slow down at the end
-  p.speed += (wanted - p.speed) * clamp01(dt * 6.0f);
-  p.arrived += (clamp01(1.0f - 0.4f * left) - p.arrived) * clamp01(dt * 5.0f);
-  p.haste = clamp01(p.speed * 0.4f);
-  float move = std::min(p.speed * dt, left);
-  for (int hop = 0; hop < 4 && move > 0.0f; hop++) {
-    const Strip& strip = layout.strips[p.at.strip];
-    if (p.at.strip == p.target.strip) {
-      p.at.down += p.target.down > p.at.down ? std::min(move, p.target.down - p.at.down) : -std::min(move, p.at.down - p.target.down);
-      break;
-    }
-    const auto toGo = [&](int node) {
-      const Strip& target = layout.strips[p.target.strip];
-      return std::min(static_cast<float>(steps_[node][target.topNode]) + p.target.down,
-                      static_cast<float>(steps_[node][target.bottomNode]) + 1.0f - p.target.down);
-    };
-    if (p.heading == kUndecided) {
-      const bool bottomIsCloser = 1.0f - p.at.down + toGo(strip.bottomNode) < p.at.down + toGo(strip.topNode);
-      p.heading = static_cast<int8_t>(bottomIsCloser ? strip.bottomNode : strip.topNode);
-    }
-    const bool down = p.heading == strip.bottomNode;
-    const float toNode = down ? 1.0f - p.at.down : p.at.down;
-    if (move < toNode) {
-      p.at.down += down ? move : -move;
-      break;
-    }
-    // At a junction, take any strip that leads closer.
-    move -= toNode;
-    const int node = p.heading;
-    int8_t choice = p.target.strip;
-    const Strip& target = layout.strips[p.target.strip];
-    if (node != target.topNode && node != target.bottomNode) {
-      int options = 0;
-      for (const int8_t next : layout.nodes[node].strips) {
-        if (next == Node::kNoStrip || toGo(otherEnd(layout.strips[next], node)) > toGo(node) - 0.5f) continue;
-        if (stage.random.below(++options) == 0) choice = next;
-      }
-    }
-    p.at = {choice, layout.strips[choice].topNode == node ? 0.0f : 1.0f};
-    p.heading = static_cast<int8_t>(otherEnd(layout.strips[choice], node));
-  }
-  p.position = pointAt(layout, p.at);
-}
-
 /// Take off, join the flock while it wheels across the wall, and peel off to land.
-void ParticleShapes::fly(const Layout& layout, Particle& p) const {
-  const Point target = pointAt(layout, p.target);
+void Murmuration::fly(Particle& p) const {
   const float t = clamp01((clock_ - p.delay) / kFlySeconds);
   p.arrived = smooth((t - 0.4f) * 2.0f);
   p.haste = smooth(t * 5.0f) * smooth((1.0f - t) * 4.0f);
   if (t >= 1.0f) {
-    p.position = target;
-    p.at = p.target;
+    p.position = p.target;
     return;
   }
   // The flock comes from one side, sweeps over to the other and turns as it goes.
@@ -212,10 +136,10 @@ void ParticleShapes::fly(const Layout& layout, Particle& p) const {
   const float s = sinTurns(angle);
   const float squeeze = 0.75f + 0.25f * sinTurns(2.0f * journey + 0.1f);
   const Point spot = {centre.x + p.inFlock.x * c - squeeze * p.inFlock.y * s, centre.y + p.inFlock.x * s + squeeze * p.inFlock.y * c};
-  p.position = blend(blend(p.from, spot, smooth(t * 2.2f)), blend(spot, target, smooth((t - 0.5f) * 2.0f)), smooth(t));
+  p.position = blend(blend(p.from, spot, smooth(t * 2.2f)), blend(spot, p.target, smooth((t - 0.5f) * 2.0f)), smooth(t));
 }
 
-void ParticleShapes::drawDot(const Layout& layout, Frame& frame, const Point& at, float radius, const Color& light) const {
+void Murmuration::drawDot(const Layout& layout, Frame& frame, const Point& at, float radius, const Color& light) const {
   const float perSquare = 1.0f / (radius * radius);
   const int left = std::max(column(at.x - radius), 0);
   const int right = std::min(column(at.x + radius), kColumns - 1);
@@ -237,7 +161,7 @@ void ParticleShapes::drawDot(const Layout& layout, Frame& frame, const Point& at
   }
 }
 
-void ParticleShapes::render(Stage& stage, Frame& frame, float dt) {
+void Murmuration::render(Stage& stage, Frame& frame, float dt) {
   clock_ += dt;
   if (clock_ > kMoveSeconds + kHoldSeconds) nextShape(stage);
 
@@ -245,11 +169,7 @@ void ParticleShapes::render(Stage& stage, Frame& frame, float dt) {
   frame.clear();
   for (Particle& p : particles_) {
     p.phase = fract(p.phase + dt * (0.45f + 0.2f * p.shade));
-    if (flow_ == Flow::Shoal) {
-      swim(stage, p, dt);
-    } else {
-      fly(stage.layout, p);
-    }
+    fly(p);
     const float twinkle = 0.62f + 0.38f * sinTurns(p.phase);
     const Color color = mix(shaded(kShapes[lastShape_], p.shade), shaded(kShapes[shape_], p.shade), p.arrived) * twinkle;
     const float light = lerp(1.0f, 0.5f, p.haste);
