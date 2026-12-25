@@ -14,8 +14,9 @@ constexpr float kFacePerimeter = 4.0f;
 
 }  // namespace
 
-const WanderingPulses::Config kRandomPulses = {palette::kPulses, palette::kPulseCount, 2.0f, 3.0f, 5.0f, 6.7f};
-const WanderingPulses::Config kCandyCanePulses = {palette::kCandyCane, static_cast<int>(std::size(palette::kCandyCane)), 1.5f, 2.5f, 4.9f, 6.3f};
+const WanderingPulses::Config kRandomPulses = {palette::kPulses, palette::kPulseCount, 2.0f, 3.0f, 5.0f, 6.7f, false};
+const WanderingPulses::Config kCandyCanePulses = {
+    palette::kCandyCane, static_cast<int>(std::size(palette::kCandyCane)), 1.5f, 2.5f, 4.9f, 6.3f, true};
 
 void PulseAnimation::start(Stage&) {
   pulses_.clear();
@@ -45,12 +46,14 @@ void WanderingPulses::launch(Stage& stage, PulseField& pulses, int count) {
   lastNode_ = node;
 
   PulseStyle style;
-  style.color = config_.colors[count % config_.colorCount];
   style.seconds = config_.seconds;
   style.steering = Steering::Wander;
+  int color = count;
   for (int i = 0; i < kDirectionCount; i++) {
+    style.color = config_.colors[color % config_.colorCount];
     style.strips = stage.random.between(config_.minStrips, config_.maxStrips);
-    pulses.launch(stage.layout, node, static_cast<Direction>(i), style);
+    // Only count the ways that exist, so that even a node with three ways out shows three colours.
+    if (pulses.launch(stage.layout, node, static_cast<Direction>(i), style) && config_.mixed) color++;
   }
 }
 

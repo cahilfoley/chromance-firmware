@@ -216,6 +216,26 @@ void test_soft_front_fills_leds_completely() {
   for (int i = 0; i < kLedsPerStrip; i++) TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, (*frame)[layout.strips[0].ledFromTop(i)].r);
 }
 
+void test_candy_cane_bursts_mix_all_colours() {
+  const Layout layout;
+  for (uint32_t seed = 1; seed <= 20; seed++) {
+    Random random(seed);
+    Stage stage{layout, random};
+    const auto frame = std::make_unique<Frame>();
+    WanderingPulses pulses(kCandyCanePulses);
+    pulses.start(stage);
+    for (int f = 0; f < 50; f++) pulses.render(stage, *frame, 0.002f);  // the first burst, before any paths can cross
+    bool red = false, green = false, white = false;
+    for (int i = 0; i < kLedCount; i++) {
+      const Color& c = (*frame)[i];
+      if (c.r > 0.3f && c.g < 0.01f) red = true;
+      if (c.g > 0.3f && c.r < 0.01f) green = true;
+      if (c.b > 0.3f) white = true;
+    }
+    TEST_ASSERT_TRUE(red && green && white);
+  }
+}
+
 void test_pulse_field_survives_overload() {
   const Layout layout;
   Random random(3);
@@ -548,6 +568,7 @@ int main() {
   RUN_TEST(test_sharp_pulse_traces_one_face);
   RUN_TEST(test_pulse_tip_overlaps_leds);
   RUN_TEST(test_soft_front_fills_leds_completely);
+  RUN_TEST(test_candy_cane_bursts_mix_all_colours);
   RUN_TEST(test_pulse_field_survives_overload);
   RUN_TEST(test_every_animation_draws);
   RUN_TEST(test_moving_edges_are_soft);

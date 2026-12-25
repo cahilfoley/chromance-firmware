@@ -34,6 +34,7 @@ class WanderingPulses : public PulseAnimation {
     float seconds;
     float minStrips;
     float maxStrips;
+    bool mixed;  ///< Every burst uses all the colours side by side, instead of one colour per burst.
   };
 
   explicit WanderingPulses(const Config& config) : PulseAnimation(config.interval), config_(config) {}

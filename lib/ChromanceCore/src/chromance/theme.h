@@ -32,7 +32,8 @@ inline constexpr const Color (&kPulses)[kPulseCount] = kFixedColors ? kFixedPuls
 
 constexpr Color kStars[] = {kFixedColors ? Color::rgb(255, 0, 255) : kWhite};
 constexpr Color kChristmas[] = {kRed, kGreen, kWhite, kGold};
-constexpr Color kCandyCane[] = {kRed, kGreen};
+/// White drives three channels at once, so it is toned down to match the other two.
+constexpr Color kCandyCane[] = {Color(0.88f, 0.84f, 0.77f), kGreen, kRed};
 
 }  // namespace palette
 
