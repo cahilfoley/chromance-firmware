@@ -73,11 +73,6 @@ enum class AnimationId : uint8_t {
   SpiderWeb,
   PumpkinHead,
   Kangaroo,
-  CubeZipRelay,
-  CubeZipComet,
-  CubeZipWhip,
-  CubeZipWhipCentre,
-  CubeZipWhipUnfold,
   LayoutTest,
   Count,
 };
@@ -92,8 +87,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
-    "Cube Zip Relay", "Cube Zip Comet",   "Cube Zip Whip",
-    "Cube Zip Whip Centre", "Cube Zip Whip Unfold", "Layout Test",
+    "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -106,7 +100,7 @@ AnimationId findAnimation(const char* name, size_t length);
 constexpr AnimationId kEverydayPlaylist[] = {
     AnimationId::StarTwinkle, AnimationId::CubeZip,     AnimationId::RandomPulses, AnimationId::RainbowWave,
     AnimationId::CubeStack,   AnimationId::CubePulses,  AnimationId::RainbowWave,  AnimationId::CubeSpin,
-    AnimationId::StarburstPulses, AnimationId::RainbowWave, AnimationId::CubeDisco,
+    AnimationId::StarburstPulses, AnimationId::RainbowWave, AnimationId::CubeDisco,   AnimationId::CubeSwing,
 };
 /// Automatic cycle during December.
 constexpr AnimationId kChristmasPlaylist[] = {
@@ -129,10 +123,7 @@ constexpr AnimationId kHalloweenPlaylist[] = {
     AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
-constexpr AnimationId kCandidates[] = {
-    AnimationId::CubeZipWhipCentre, AnimationId::CubeZipWhipUnfold, AnimationId::CubeZipWhip,
-    AnimationId::CubeZipRelay,      AnimationId::CubeZipComet,      AnimationId::CubeSwing,
-};
+constexpr std::array<AnimationId, 0> kCandidates = {};
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
 /// adding more costs next to nothing. No heap allocation.

@@ -9,28 +9,9 @@ namespace chromance {
 /// A cube collapses into its middle, zips along the strips as a spark, and draws itself again somewhere else.
 class CubeZip : public Animation {
  public:
-  using Ease = float (*)(float);
-
-  /// How the three moves follow each other. The leads are how long before the end of one move the next one starts.
-  struct Motion {
-    float collapseSeconds;
-    Ease collapse;
-    float zipLead;
-    float zipSeconds;
-    float zipSecondsPerStrip;
-    Ease zip;
-    float tailSeconds;  ///< The spark's tail reaches back to where it was this long ago.
-    float openLead;
-    float openSeconds;
-    Ease open;
-    float restSeconds;
-    bool unfold;  ///< Open from where the spark first touches the cube, instead of from its middle.
-  };
-
   struct Config {
     const Color* colors;  ///< To take turns with. None means the whole rainbow.
     int colorCount;
-    const Motion& motion;
   };
 
   explicit CubeZip(const Config& config) : config_(config) {}
@@ -47,11 +28,8 @@ class CubeZip : public Animation {
 
   Color nextColor();
   int pickCorner(Stage& stage);
-  /// Measure along the edges of the new cube only.
-  void measureCube(const Layout& layout, int source);
   /// Pick the next cube, and the way there along the strips.
   void aim(Stage& stage);
-  float zipStart() const { return config_.motion.collapseSeconds - config_.motion.zipLead; }
   float zipSeconds() const;
   float openStart() const;
   /// How far along the path the spark is, in strips.
@@ -60,11 +38,11 @@ class CubeZip : public Animation {
   const Config config_;
   CubeShape from_;
   CubeShape to_;
-  std::array<CubeShape::Edge, kLongestPath> path_{};  ///< Strips from one cube's middle to where the other opens.
+  std::array<CubeShape::Edge, kLongestPath> path_{};  ///< Strips from one cube's middle to the other's.
   int pathLength_ = 0;
   std::array<int8_t, kRemembered> recent_{};  ///< Corners of the latest cubes, which have to wait their turn.
   int visits_ = 0;
-  DistanceField distances_;  ///< Along the new cube's own edges, from where it starts to open.
+  DistanceField toTarget_;
   Color fromColor_;
   Color toColor_;
   float hue_ = 0.0f;
@@ -74,11 +52,5 @@ class CubeZip : public Animation {
 
 extern const CubeZip::Config kRainbowZip;
 extern const CubeZip::Config kChristmasZip;
-// Other ways to move, to choose from.
-extern const CubeZip::Config kRelayZip;
-extern const CubeZip::Config kCometZip;
-extern const CubeZip::Config kWhipZip;
-extern const CubeZip::Config kWhipCentreZip;
-extern const CubeZip::Config kWhipUnfoldZip;
 
 }  // namespace chromance

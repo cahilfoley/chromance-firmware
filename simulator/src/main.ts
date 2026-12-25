@@ -27,12 +27,7 @@ const NOTES: Record<string, string> = {
   pumpkinHead: 'A giant jack-o\'-lantern with a flickering candle. Watch for the wink.',
   champagne: 'Bubbles rise through gold and pop at the top.',
   christmasCubeZip: 'Cube Zip in red, green, white and gold.',
-  cubeZip: 'One flowing movement from cube to cube.',
-  cubeZipRelay: 'Three gentle moves, each starting before the last one ends.',
-  cubeZipComet: 'The spark leaves early, and its long tail pours into the next cube.',
-  cubeZipWhipCentre: 'Whip, but the spark reaches the middle before the cube opens.',
-  cubeZipWhipUnfold: 'Whip, but the cube unfolds from the corner where the spark arrives.',
-  cubeZipWhip: 'Snaps shut, flings the spark, then slows down hard as the next cube opens.',
+  cubeZip: 'A cube snaps shut and flings a spark across the wall. The next cube opens where it lands.',
   cubeStack: 'Cubes fill with colour from the bottom up, light sweeps over them, then they drain.',
   cubeDisco: 'Every cube has its own colour, and a few swap on each beat.',
   cubeSpin: 'A beam turns inside every cube.',
@@ -54,11 +49,13 @@ async function start(): Promise<void> {
   const ordered: AnimationInfo[] = []
   const buttons = new Map<AnimationInfo, HTMLButtonElement>()
   for (const [group, title] of GROUPS) {
+    const members = wall.animations.filter((animation) => animation.group === group)
+    if (members.length === 0) continue
     const heading = document.createElement('h2')
     heading.textContent = title
     const grid = document.createElement('div')
     grid.className = 'buttons'
-    for (const animation of wall.animations.filter((candidate) => candidate.group === group)) {
+    for (const animation of members) {
       const button = document.createElement('button')
       button.className = 'animation'
       button.textContent = animation.name

@@ -271,9 +271,7 @@ void test_moving_edges_are_soft() {
   for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
                                AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
                                AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
-                               AnimationId::ChristmasCubeZip, AnimationId::Kangaroo, AnimationId::CubeZipRelay,
-                               AnimationId::CubeZipComet, AnimationId::CubeZipWhip,
-                               AnimationId::CubeZipWhipCentre, AnimationId::CubeZipWhipUnfold}) {
+                               AnimationId::ChristmasCubeZip, AnimationId::Kangaroo}) {
     const auto renderer = std::make_unique<Renderer>(42);
     auto last = renderer->pixels();
     int biggest = 0;
