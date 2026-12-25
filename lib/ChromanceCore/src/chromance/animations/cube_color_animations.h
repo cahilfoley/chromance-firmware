@@ -51,8 +51,8 @@ class CubeSpin : public Animation {
   float hue_ = 0.0f;
 };
 
-/// Lit edges swing round the outlines of three cubes together: one way, a little too far, back to rest, and then the
-/// other way.
+/// Lit edges swing round the outlines of three cubes together, one way and then the other, easing out so slowly that they
+/// never quite stop.
 class CubeSwing : public Animation {
  public:
   void start(Stage& stage) override;
@@ -68,7 +68,10 @@ class CubeSwing : public Animation {
   };
 
   std::array<Outline, kCubes> outlines_;
-  float clock_ = 0.0f;
+  float clock_ = 0.0f;   ///< Seconds since it last changed direction.
+  float target_ = 5.0f;  ///< Where it is swinging to, in edges clockwise.
+  float turned_ = 0.0f;
+  float speed_ = 0.0f;   ///< Edges per second.
   float hue_ = 0.0f;
 };
 

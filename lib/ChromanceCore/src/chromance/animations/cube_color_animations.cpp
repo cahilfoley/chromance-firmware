@@ -196,35 +196,35 @@ void CubeSwing::start(Stage& stage) {
 }
 
 void CubeSwing::render(Stage&, Frame& frame, float dt) {
-  constexpr float kSwingSeconds = 3.4f;
-  constexpr float kPeriod = 2.0f * kSwingSeconds;
+  constexpr float kSwingSeconds = 2.2f;
   constexpr float kSwingEdges = 5.0f;  // an odd number, so the lit and unlit edges change places
+  constexpr float kPull = 2.3f;        // per second
   constexpr float kEdgeSoftness = 0.22f;
   constexpr float kHueSeconds = 50.0f;
 
-  clock_ += dt;
-  if (clock_ >= kPeriod) clock_ = std::fmod(clock_, kPeriod);
   hue_ = fract(hue_ + dt / kHueSeconds);
+  clock_ += dt;
+  if (clock_ >= kSwingSeconds) {
+    clock_ = std::fmod(clock_, kSwingSeconds);
+    target_ = target_ > 0.0f ? 0.0f : kSwingEdges;
+  }
 
-  // A weight on a spring that is let go: it gathers speed, overshoots by about a tenth and settles.
-  const auto spring = [](float t) {
-    constexpr float kDamping = 1.7f;
-    constexpr float kFrequency = 2.3f;  // radians per second
-    const float phase = kFrequency * t / (2.0f * kPi);
-    return 1.0f - std::exp2(-1.442695f * kDamping * t) * (sinTurns(phase + 0.25f) + kDamping / kFrequency * sinTurns(phase));
-  };
-  // The last swing is still settling when the next one starts, so add the two together.
-  const float swung = clock_ < kSwingSeconds ? 1.0f + spring(clock_) - spring(clock_ + kSwingSeconds)
-                                             : spring(clock_) - spring(clock_ - kSwingSeconds);
-  const float turned = kSwingEdges * swung;
+  // Pulled towards the target, but held back so that it never overshoots: off quickly, then slower and slower. The target
+  // changes sides while it is still creeping closer, so it turns round without a rest. This is the exact solution for a
+  // critically damped spring, so it looks the same at any frame rate.
+  const float away = turned_ - target_;
+  const float drift = (speed_ + kPull * away) * dt;
+  const float decay = std::exp2(-1.442695f * kPull * dt);
+  turned_ = target_ + (away + drift) * decay;
+  speed_ = (speed_ - kPull * drift) * decay;
 
   frame.clear();
   for (int c = 0; c < kCubes; c++) {
     const Color lit = themedRainbow(hue_ + static_cast<float>(c) / 3.0f);
     const Color unlit = lit * 0.26f;
     for (int i = 0; i < kOutlineLeds; i++) {
-      // One edge lit, one edge dark, all the way round. At rest they line up with the edges of the cube.
-      const float phase = 2.0f * fract(0.5f * (outlines_[c].along[i] - turned));
+      // One edge lit, one edge dark, all the way round. At the end of a swing they all but line up with the edges of the cube.
+      const float phase = 2.0f * fract(0.5f * (outlines_[c].along[i] - turned_));
       const float inside = 0.5f - std::fabs(phase - 0.5f);  // from the nearer end of a lit edge
       const float wrapped = phase > 1.5f ? phase - 2.0f : inside;
       frame[outlines_[c].leds[i]] = mixLight(unlit, lit, smooth(wrapped / kEdgeSoftness + 0.5f));

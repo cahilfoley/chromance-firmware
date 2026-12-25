@@ -20,7 +20,7 @@ const GROUPS: [Group, string][] = [
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
-  cubeSwing: 'Lit edges swing round three cubes together, one way and then the other.',
+  cubeSwing: 'Lit edges swing round three cubes together, one way and then the other, never quite stopping.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
   spookyPulses: 'Bursts take turns: all orange, then all purple.',
   spiderWeb: 'A web spins itself from the centre, then a spider scuttles about and makes it tremble.',
