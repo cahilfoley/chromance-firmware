@@ -98,6 +98,26 @@ Animation& Catalog::load(AnimationId id) {
         return make<Kangaroo>();
       case AnimationId::LiveDraw:
         return make<LiveDraw>();
+      case AnimationId::ZipSteady:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Steady);
+      case AnimationId::ZipBreathe:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Breathe);
+      case AnimationId::ZipSnap:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Snap);
+      case AnimationId::ZipBounce:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Bounce);
+      case AnimationId::ZipWindUp:
+        return make<CubeZipTrial>(CubeZipTrial::Style::WindUp);
+      case AnimationId::ZipThread:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Thread);
+      case AnimationId::ZipPour:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Pour);
+      case AnimationId::ZipStretch:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Stretch);
+      case AnimationId::ZipSwarm:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Swarm);
+      case AnimationId::ZipRipple:
+        return make<CubeZipTrial>(CubeZipTrial::Style::Ripple);
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

@@ -20,6 +20,7 @@
 #include "chromance/animations/cube_animations.h"
 #include "chromance/animations/cube_color_animations.h"
 #include "chromance/animations/cube_zip.h"
+#include "chromance/animations/cube_zip_trials.h"
 #include "chromance/animations/front_animations.h"
 #include "chromance/animations/halloween_animations.h"
 #include "chromance/animations/live_draw.h"
@@ -75,6 +76,16 @@ enum class AnimationId : uint8_t {
   PumpkinHead,
   Kangaroo,
   LiveDraw,
+  ZipSteady,
+  ZipBreathe,
+  ZipSnap,
+  ZipBounce,
+  ZipWindUp,
+  ZipThread,
+  ZipPour,
+  ZipStretch,
+  ZipSwarm,
+  ZipRipple,
   LayoutTest,
   Count,
 };
@@ -89,7 +100,10 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
-    "Live Draw", "Layout Test",
+    "Live Draw",
+    "Zip 1 Steady", "Zip 2 Breathe", "Zip 3 Snap", "Zip 4 Bounce", "Zip 5 Wind Up",
+    "Zip 6 Thread", "Zip 7 Pour", "Zip 8 Stretch", "Zip 9 Swarm", "Zip 10 Ripple",
+    "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -125,7 +139,10 @@ constexpr AnimationId kHalloweenPlaylist[] = {
     AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
-constexpr std::array<AnimationId, 0> kCandidates = {};
+constexpr std::array<AnimationId, 10> kCandidates = {
+    AnimationId::ZipSteady, AnimationId::ZipBreathe, AnimationId::ZipSnap, AnimationId::ZipBounce, AnimationId::ZipWindUp,
+    AnimationId::ZipThread, AnimationId::ZipPour, AnimationId::ZipStretch, AnimationId::ZipSwarm, AnimationId::ZipRipple,
+};
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
 /// adding more costs next to nothing. No heap allocation.
@@ -149,7 +166,7 @@ class Catalog {
 
   std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
-               FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
+               FairyLights, Snowflake, CandyStripes, CubeZip, CubeZipTrial, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
                Kangaroo, LiveDraw, LayoutTest>
       slot_;

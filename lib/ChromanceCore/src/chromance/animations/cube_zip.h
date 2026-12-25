@@ -22,7 +22,7 @@ class CubeZip : public Animation {
   /// The corner node of the cube being drawn, or about to be.
   int target() const { return to_.corner; }
 
- private:
+ protected:
   static constexpr int kLongestPath = 8;
   static constexpr int kRemembered = 4;
 

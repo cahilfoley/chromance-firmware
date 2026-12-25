@@ -278,10 +278,12 @@ void test_every_animation_draws() {
 
 void test_moving_edges_are_soft() {
   // No LED may jump by more than a tenth of its full light within one frame. Snowflake's rings used to appear at once.
-  for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
-                               AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
-                               AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
-                               AnimationId::ChristmasCubeZip, AnimationId::Kangaroo}) {
+  std::vector<AnimationId> ids = {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
+                                  AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
+                                  AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
+                                  AnimationId::ChristmasCubeZip, AnimationId::Kangaroo};
+  ids.insert(ids.end(), kCandidates.begin(), kCandidates.end());
+  for (const AnimationId id : ids) {
     const auto renderer = std::make_unique<Renderer>(42);
     auto last = renderer->pixels();
     int biggest = 0;
