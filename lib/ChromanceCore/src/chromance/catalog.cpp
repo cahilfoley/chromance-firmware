@@ -63,7 +63,7 @@ Animation& Catalog::load(AnimationId id) {
       case AnimationId::CandyStripes:
         return make<CandyStripes>();
       case AnimationId::CubeZip:
-        return make<CubeZip>(kRainbowZip);
+        return make<CubeZip>(kRainbowTour);
       case AnimationId::CubeStack:
         return make<CubeStack>();
       case AnimationId::CubeDisco:
@@ -81,7 +81,7 @@ Animation& Catalog::load(AnimationId id) {
       case AnimationId::AussieFireworks:
         return make<Fireworks>(kAustraliaFireworks);
       case AnimationId::ChristmasCubeZip:
-        return make<CubeZip>(kChristmasZip);
+        return make<CubeZip>(kChristmasTour);
       case AnimationId::NewYearFireworks:
         return make<Fireworks>(kNewYearFireworks);
       case AnimationId::Champagne:
@@ -98,26 +98,14 @@ Animation& Catalog::load(AnimationId id) {
         return make<Kangaroo>();
       case AnimationId::LiveDraw:
         return make<LiveDraw>();
-      case AnimationId::ZipSteady:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Steady);
-      case AnimationId::ZipBreathe:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Breathe);
-      case AnimationId::ZipSnap:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Snap);
-      case AnimationId::ZipBounce:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Bounce);
-      case AnimationId::ZipWindUp:
-        return make<CubeZipTrial>(CubeZipTrial::Style::WindUp);
-      case AnimationId::ZipThread:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Thread);
-      case AnimationId::ZipPour:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Pour);
-      case AnimationId::ZipStretch:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Stretch);
-      case AnimationId::ZipSwarm:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Swarm);
-      case AnimationId::ZipRipple:
-        return make<CubeZipTrial>(CubeZipTrial::Style::Ripple);
+      case AnimationId::CubeThread:
+        return make<CubeThread>(kRainbowTour);
+      case AnimationId::ChristmasCubeThread:
+        return make<CubeThread>(kChristmasTour);
+      case AnimationId::Murmuration:
+        return make<ParticleShapes>(ParticleShapes::Flow::Murmuration);
+      case AnimationId::Shoal:
+        return make<ParticleShapes>(ParticleShapes::Flow::Shoal);
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

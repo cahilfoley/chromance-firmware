@@ -281,7 +281,7 @@ void test_moving_edges_are_soft() {
   std::vector<AnimationId> ids = {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
                                   AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
                                   AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
-                                  AnimationId::ChristmasCubeZip, AnimationId::Kangaroo};
+                                  AnimationId::ChristmasCubeZip, AnimationId::CubeThread, AnimationId::Kangaroo};
   ids.insert(ids.end(), kCandidates.begin(), kCandidates.end());
   for (const AnimationId id : ids) {
     const auto renderer = std::make_unique<Renderer>(42);
@@ -469,7 +469,7 @@ void test_cube_zip_visits_every_cube_evenly() {
   const Layout layout;
   Random random(11);
   Stage stage{layout, random};
-  CubeZip zip(kRainbowZip);
+  CubeZip zip(kRainbowTour);
   Frame frame;
   zip.start(stage);
   std::vector<int> visits{zip.target()};
@@ -485,6 +485,24 @@ void test_cube_zip_visits_every_cube_evenly() {
   for (int c = 0; c < layout.cubeCornerCount; c++) {
     TEST_ASSERT_GREATER_THAN(70, count[layout.cubeCorners[c]]);  // an equal share would be 125
     TEST_ASSERT_LESS_THAN(190, count[layout.cubeCorners[c]]);
+  }
+}
+
+void test_particles_settle_into_a_shape() {
+  // Some used to get stuck at the joints. Once settled, only the strips of the shape are lit.
+  for (const AnimationId id : kCandidates) {
+    const auto renderer = std::make_unique<Renderer>(5);
+    for (int visit = 0; visit < 8; visit++) {
+      run(*renderer, sceneFor(id), visit == 0 ? 5.2f : 5.8f, 200.0f);
+      int lit = 0;
+      for (int s = 0; s < kStripCount; s++) {
+        const Strip& strip = renderer->layout().strips[s];
+        const Light& middle = renderer->pixels()[strip.ledFromTop(6)];
+        const Light& next = renderer->pixels()[strip.ledFromTop(7)];
+        if (middle.r + middle.g + middle.b + next.r + next.g + next.b > 2000) lit++;
+      }
+      TEST_ASSERT_TRUE_MESSAGE(lit == 9 || lit == 12 || lit == 16, animationName(id));
+    }
   }
 }
 
@@ -834,6 +852,7 @@ int main() {
   RUN_TEST(test_scene_survives_packing);
   RUN_TEST(test_cycle_follows_playlist_across_clock_wrap);
   RUN_TEST(test_choosing_stops_the_cycle_and_restarts);
+  RUN_TEST(test_particles_settle_into_a_shape);
   RUN_TEST(test_fast_square_root);
   RUN_TEST(test_animations_are_found_by_exact_name);
   RUN_TEST(test_seasons_start_and_end_on_the_right_days);

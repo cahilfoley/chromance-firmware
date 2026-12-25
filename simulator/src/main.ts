@@ -20,16 +20,10 @@ const GROUPS: [Group, string][] = [
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
-  zip1Steady: 'One even speed the whole way, like water through pipes. No flash.',
-  zip2Breathe: 'Slow and soft. Each move melts into the next.',
-  zip3Snap: 'Over in a blink, then the cube holds still for a while.',
-  zip4Bounce: 'The next cube springs open, falls back and settles, like a dropped ball.',
-  zip5WindUp: 'Tension builds slowly, then it lets go and shoots off.',
-  zip6Thread: 'No spark. The outline unwinds like a thread and winds around the next cube.',
-  zip7Pour: 'No spark. All the light pours out of one cube and fills the next from the side.',
-  zip8Stretch: 'Stretches like elastic until it holds both cubes, then the back lets go.',
-  zip9Swarm: 'The cube breaks into seven sparks that find their own way and build the next one.',
-  zip10Ripple: 'The cube bursts into a wave over the whole wall. The next cube stays lit in its wake.',
+  cubeThread: 'A cube\'s outline unwinds into one long thread and winds itself around another cube.',
+  christmasCubeThread: 'Cube Thread in red, green, white and gold.',
+  murmuration: 'Particles make a shape, take off as a flock and settle into the next. They fly over the gaps.',
+  shoal: 'Particles make a shape, then stream along the strips into the next one.',
   cubeSwing: 'Lit edges swing round three cubes together, one way and then the other, never quite stopping.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
   spookyPulses: 'Bursts take turns: all orange, then all purple.',

@@ -1,7 +1,6 @@
 #include "chromance/animations/cube_zip.h"
 
 #include <algorithm>
-#include <iterator>
 
 #include "chromance/theme.h"
 
@@ -63,22 +62,8 @@ void drawCube(const Layout& layout, Frame& frame, const CubeShape& cube, float r
 
 }  // namespace
 
-const CubeZip::Config kRainbowZip = {nullptr, 0};
-const CubeZip::Config kChristmasZip = {palette::kChristmasCubes, static_cast<int>(std::size(palette::kChristmasCubes))};
-
-Color CubeZip::nextColor() {
-  if (config_.colorCount > 0) return config_.colors[colorIndex_++ % config_.colorCount];
-  hue_ = fract(hue_ + 0.17f);
-  return themedRainbow(hue_);
-}
-
 void CubeZip::start(Stage& stage) {
-  hue_ = stage.random.between(0.0f, 1.0f);
-  to_ = cubeAt(stage.layout, stage.layout.cubeCorners[stage.random.below(stage.layout.cubeCornerCount)]);
-  from_ = to_;
-  recent_[0] = static_cast<int8_t>(to_.corner);
-  visits_ = 1;
-  toColor_ = fromColor_ = nextColor();
+  tour_.start(stage);
   pathLength_ = 0;
   clock_ = openStart();  // the first cube has nowhere to come from, so it just draws itself
 }
@@ -91,55 +76,11 @@ float CubeZip::headAt(float clock) const {
   return static_cast<float>(pathLength_) * zipEase((clock - kZipStart) / zipSeconds());
 }
 
-int CubeZip::pickCorner(Stage& stage) {
-  // Long trips look best, but only a few cubes are far apart. Insisting on them would mean going back and forth between
-  // the top corners, so they are only more likely, and the latest cubes are left out.
-  constexpr int kLongTripWeight = 3;
-  DistanceField fromHere;
-  fromHere.measure(stage.layout, from_.corner);
-  int choice = from_.corner;
-  int total = 0;
-  for (int c = 0; c < stage.layout.cubeCornerCount; c++) {
-    const int corner = stage.layout.cubeCorners[c];
-    const auto end = recent_.begin() + std::min(visits_, kRemembered);
-    if (std::find(recent_.begin(), end, corner) != end) continue;
-    const int weight = fromHere.node(corner) > 2.5f ? kLongTripWeight : 1;
-    total += weight;
-    if (stage.random.below(total) < weight) choice = corner;
-  }
-  recent_[visits_++ % kRemembered] = static_cast<int8_t>(choice);
-  return choice;
-}
-
-void CubeZip::aim(Stage& stage) {
-  const Layout& layout = stage.layout;
-  from_ = to_;
-  fromColor_ = toColor_;
-  toColor_ = nextColor();
-
-  const int corner = pickCorner(stage);
-  toTarget_.measure(layout, corner);
-  to_ = cubeAt(layout, corner);
-
-  pathLength_ = 0;
-  int node = from_.corner;
-  while (node != corner && pathLength_ < kLongestPath) {
-    int options = 0;
-    int8_t choice = 0;
-    for (const int8_t strip : layout.nodes[node].strips) {
-      if (strip == Node::kNoStrip) continue;
-      if (toTarget_.node(otherEnd(layout.strips[strip], node)) > toTarget_.node(node) - 0.5f) continue;
-      if (stage.random.below(++options) == 0) choice = strip;
-    }
-    path_[pathLength_++] = {choice, static_cast<int8_t>(node)};
-    node = otherEnd(layout.strips[choice], node);
-  }
-}
-
 void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   clock_ += dt;
   if (clock_ > openStart() + kOpenSeconds + kRestSeconds) {
-    aim(stage);
+    tour_.next(stage);
+    pathLength_ = randomWay(stage, tour_.from.corner, tour_.to.corner, path_.data(), kLongestPath);
     clock_ = 0.0f;
   }
   frame.clear();
@@ -148,10 +89,10 @@ void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   const float head = headAt(clock_);
 
   const float remains = kFullReach * (1.0f - collapseEase(clock_ / kCollapseSeconds));
-  if (pathLength_ > 0 && remains > 0.0f) drawCube(stage.layout, frame, from_, remains, fromColor_);
+  if (pathLength_ > 0 && remains > 0.0f) drawCube(stage.layout, frame, tour_.from, remains, tour_.fromColor);
 
   const float reach = kFullReach * openEase((clock_ - openStart()) / kOpenSeconds);
-  if (reach > 0.0f) drawCube(stage.layout, frame, to_, reach, toColor_);
+  if (reach > 0.0f) drawCube(stage.layout, frame, tour_.to, reach, tour_.toColor);
 
   // The spark's tail is where it was a moment ago, so it stretches with speed and closes up as the spark slows down. Some
   // of it always stays, or the spark would go out just before the next cube takes over.
@@ -160,7 +101,7 @@ void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   const float handedOver = clamp01((clock_ - openStart()) / 0.2f);
   const float tail = std::max(head - headAt(clock_ - kTailSeconds), kShortestTail * (1.0f - handedOver));
   if (tail < 0.02f) return;
-  const Color color = mix(fromColor_, toColor_, head / path);
+  const Color color = mix(tour_.fromColor, tour_.toColor, head / path);
   const float strength = clamp01(tail / 0.4f);
   for (int p = 0; p < pathLength_; p++) {
     for (int i = 0; i < kLedsPerStrip; i++) {
