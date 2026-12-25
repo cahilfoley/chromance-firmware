@@ -167,6 +167,8 @@ export class Renderer {
   private readonly tubeVertexCount: number
   private readonly colors: WebGLBuffer
   private readonly ledCount: number
+  private readonly halfWidth: number
+  private readonly halfHeight: number
   private readonly spotMap: Target
   private readonly glowMap: Target
 
@@ -184,6 +186,8 @@ export class Renderer {
 
     const halfWidth = Math.max(...wall.leds.map((led) => Math.abs(led.x))) + MARGIN
     const halfHeight = Math.max(...wall.leds.map((led) => Math.abs(led.y))) + MARGIN
+    this.halfWidth = halfWidth
+    this.halfHeight = halfHeight
     const size: [number, number] = [2 * halfWidth, 2 * halfHeight]
     const scale: [number, number] = [1 / halfWidth, -1 / halfHeight]
 
@@ -246,6 +250,15 @@ export class Renderer {
       gl.uniform1i(uniforms.spotMap, 0)
       gl.uniform1i(uniforms.glowMap, 1)
       if (uniforms.paintMap) gl.uniform1i(uniforms.paintMap, 2)
+    }
+  }
+
+  /** The place on the wall under a point on the screen, in strip lengths from the hub. */
+  toWall(clientX: number, clientY: number): Point {
+    const box = this.canvas.getBoundingClientRect()
+    return {
+      x: (((clientX - box.left) / box.width) * 2 - 1) * this.halfWidth,
+      y: (((clientY - box.top) / box.height) * 2 - 1) * this.halfHeight,
     }
   }
 

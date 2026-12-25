@@ -2,7 +2,7 @@
 
 #include <chromance/show.h>
 
-/// The only thing shared between the two cores.
+/// How core 0 tells core 1 what to show.
 ///
 /// Core 0 decides what should be on the wall and publishes it here. Core 1 reads it at the start of every frame. A Scene
 /// packs into one 32-bit atomic, so no locks are needed and the render loop never waits for the network.

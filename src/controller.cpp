@@ -7,6 +7,8 @@
 #include "clock_time.h"
 #include "config.h"
 #include "connectivity.h"
+#include "draw_link.h"
+#include "draw_server.h"
 #include "frame_stats.h"
 #include "home_assistant.h"
 #include "rollback.h"
@@ -82,6 +84,11 @@ void run(void*) {
     connectivity.loop();
     if (connectivity.connected()) {
       if (config::kHomeAssistantEnabled) homeAssistant.loop();
+      static bool serving = false;
+      if (!serving) {
+        serving = true;
+        draw_server::begin();
+      }
       if (frame_stats::running()) rollback::reportHealthy();
     }
 
@@ -90,6 +97,8 @@ void run(void*) {
       followClock(show, connectivity, homeAssistant);
     }
 
+    if (draw_link::takeActivity()) show.draw(millis());
+    if (draw_link::takeFinished()) show.finishDrawing(millis());
     show.tick(millis());
     scene_link::publish(show.scene());
     delay(1);

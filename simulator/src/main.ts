@@ -49,7 +49,8 @@ async function start(): Promise<void> {
   const ordered: AnimationInfo[] = []
   const buttons = new Map<AnimationInfo, HTMLButtonElement>()
   for (const [group, title] of GROUPS) {
-    const members = wall.animations.filter((animation) => animation.group === group)
+    // Drawing has a page of its own.
+    const members = wall.animations.filter((animation) => animation.group === group && animation.key !== 'liveDraw')
     if (members.length === 0) continue
     const heading = document.createElement('h2')
     heading.textContent = title

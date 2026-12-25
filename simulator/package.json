@@ -7,6 +7,7 @@
     "wasm": "bun scripts/build-wasm.ts",
     "dev": "bun run wasm && vite",
     "build": "bun run wasm && tsc && vite build",
+    "wall-page": "bun run wasm && tsc && bun scripts/build-wall-page.ts",
     "snapshot": "bun scripts/snapshot.ts",
     "preview": "vite preview"
   },

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#08090d" />
+    <title>Draw on Chromance</title>
+    <!-- The wall serves this page itself, perhaps without internet, so everything it needs has to be in it. -->
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        --line: rgba(255, 255, 255, 0.12);
+        --raised: #1a1d27;
+        --text: #e8e9ed;
+        --muted: #a3a8b8;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      body {
+        height: 100vh;
+        height: 100dvh;
+        display: grid;
+        grid-template: 'top' auto 'picture' minmax(0, 1fr) 'tools' auto / minmax(0, 1fr);
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #08090d;
+        color: var(--text);
+        font: 500 15px/1.2 system-ui, sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      header {
+        grid-area: top;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 56px;
+        padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px
+          max(16px, env(safe-area-inset-left));
+      }
+
+      #status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+      }
+      #status::before {
+        content: '';
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #6d7282;
+      }
+      #status[data-status='live'] {
+        color: var(--text);
+      }
+      #status[data-status='live']::before {
+        background: #30d158;
+      }
+      #status[data-status='connecting']::before,
+      #status[data-status='wallOff']::before {
+        background: #ffb340;
+      }
+
+      .picture {
+        grid-area: picture;
+        position: relative;
+        container-type: size;
+        display: grid;
+        place-items: center;
+      }
+
+      canvas {
+        display: block;
+        width: min(100cqw, 100cqh * var(--ratio, 1.24));
+        aspect-ratio: var(--ratio, 1.24);
+        cursor: crosshair;
+        touch-action: none;
+      }
+
+      #hint {
+        position: absolute;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: rgba(8, 9, 13, 0.75);
+        pointer-events: none;
+      }
+
+      .tools {
+        grid-area: tools;
+        display: grid;
+        gap: 14px;
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 14px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+          max(16px, env(safe-area-inset-left));
+      }
+
+      #colors {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      #sizes {
+        flex: 3;
+        display: flex;
+        gap: 10px;
+      }
+
+      button {
+        min-height: 46px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--raised);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .swatch {
+        border: 0;
+        background: var(--color);
+      }
+      .swatch.rainbow {
+        background: linear-gradient(90deg, #ff3b30, #ffcc00, #30d158, #32ade6, #5e5ce6, #ff2d92);
+      }
+
+      .tool {
+        flex: 1;
+        padding: 0 12px;
+      }
+      .size {
+        display: grid;
+        place-items: center;
+        padding: 0;
+      }
+      .size::before {
+        content: '';
+        width: var(--dot);
+        height: var(--dot);
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      button[aria-pressed='true'] {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      button:focus-visible {
+        outline: 2px solid #6ac4ff;
+        outline-offset: 2px;
+      }
+
+      #status,
+      #finish {
+        white-space: nowrap;
+      }
+
+      #finish {
+        min-height: 40px;
+        padding: 0 14px;
+      }
+
+      /* Phones on their side: the tools go next to the wall. */
+      @media (max-height: 520px) and (orientation: landscape) {
+        body {
+          grid-template: 'picture top' auto 'picture tools' minmax(0, 1fr) / minmax(0, 1fr) 290px;
+        }
+        header {
+          padding-left: 8px;
+        }
+        .tools {
+          align-content: start;
+          gap: 10px;
+          padding: 4px max(12px, env(safe-area-inset-right)) 8px 8px;
+          overflow-y: auto;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+        #sizes {
+          flex: 1 0 100%;
+        }
+        button {
+          min-height: 42px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p id="status" role="status">Loading…</p>
+      <button id="finish" hidden>Hand back</button>
+    </header>
+    <main class="picture">
+      <canvas id="canvas" aria-label="The LED wall. Draw on it with your finger."></canvas>
+      <p id="hint">Draw with your finger</p>
+    </main>
+    <section class="tools" aria-label="Tools">
+      <div id="colors" role="group" aria-label="Colour"></div>
+      <div class="row">
+        <div id="sizes" role="group" aria-label="Brush size"></div>
+        <button class="tool" id="eraser" aria-pressed="false">Eraser</button>
+      </div>
+      <div class="row">
+        <button class="tool" id="fade" aria-pressed="false">Fade away</button>
+        <button class="tool" id="clear">Clear</button>
+      </div>
+    </section>
+    <script type="module" src="/src/draw.ts"></script>
+  </body>
+</html>

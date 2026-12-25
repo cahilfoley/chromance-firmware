@@ -40,6 +40,7 @@ green in the centre. If red is on the right, set `kMirrored` to `true` in `layou
 | `lib/ChromanceCore` | Layout, animations, playlists and transitions. Plain C++17 with no Arduino code. |
 | `src` | The ESP32 side: LED output, WiFi, updates, Home Assistant, button and clock. |
 | `simulator` | Web page that runs `ChromanceCore` as WebAssembly. |
+| `simulator/draw.html` | The page for drawing on the wall from a phone. |
 | `test` | Tests for `ChromanceCore`. They run on your computer. |
 
 The automatic cycle follows the calendar (`season.h`): Christmas animations in December, New Year ones on 31
@@ -48,10 +49,20 @@ everyday ones otherwise. Animations listed in `kCandidates` in `catalog.h` are o
 when chosen.
 
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
-atomic value (`src/scene_link.h`).
+atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 
 The wall is redrawn 500 times a second. All four LED chains are sent at once by the ESP32's SPI hardware
 (`src/led_output.cpp`), while the next frame is being drawn.
+
+## Drawing from a phone
+
+On the same WiFi as the wall, open `http://chromance-esp32.local`, or the wall's IP address if that name doesn't work. The
+wall shows whatever is drawn, from several phones at once, and goes back to what it was doing two minutes after the last
+stroke, or when someone taps "Hand back". There is no password: anyone on the WiFi can draw. The public simulator has the
+same page for practice.
+
+The page is served by the wall itself (`src/draw_server.cpp`), from `src/draw_page.html.gz`. After changing the page or
+`drawing.cpp`, rebuild that file with `bun run wall-page` in `simulator`.
 
 ## Commands
 

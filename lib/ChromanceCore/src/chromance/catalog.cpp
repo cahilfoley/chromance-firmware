@@ -96,6 +96,8 @@ Animation& Catalog::load(AnimationId id) {
         return make<PumpkinHead>();
       case AnimationId::Kangaroo:
         return make<Kangaroo>();
+      case AnimationId::LiveDraw:
+        return make<LiveDraw>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

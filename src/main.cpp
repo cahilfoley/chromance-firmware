@@ -3,9 +3,9 @@
 //   core 0: controller.cpp decides what to show (Home Assistant, button, clock, automatic cycle)
 //   core 1: loop() below draws it, 500 times a second
 //
-// The two sides share nothing but scene_link.h, and frame_stats.h for measurements. Layout and animations are in
-// lib/ChromanceCore, which has no Arduino code in it, so the tests and the browser simulator run exactly the same
-// animations as the wall.
+// The two sides share nothing but scene_link.h, draw_link.h for drawings from phones, and frame_stats.h for
+// measurements. Layout and animations are in lib/ChromanceCore, which has no Arduino code in it, so the tests and the
+// browser simulator run exactly the same animations as the wall.
 
 #include <Arduino.h>
 #include <chromance/renderer.h>
@@ -13,6 +13,7 @@
 
 #include "clock_time.h"
 #include "controller.h"
+#include "draw_link.h"
 #include "frame_stats.h"
 #include "led_output.h"
 #include "rollback.h"
@@ -38,6 +39,7 @@ void setup() {
   Serial.begin(115200);
   rollback::begin();
   led_output::begin();
+  draw_link::begin();
   controller::start();
 }
 
@@ -62,6 +64,7 @@ void loop() {
     renderer().setTimeOfDay(static_cast<float>(whole) + static_cast<float>(precise.tv_usec) * 1e-6f);
   }
 
+  draw_link::receive(renderer());
   const bool changed = renderer().render(scene_link::read(), dt);
   if (changed || now - lastSent >= kRefreshMicros) {
     lastSent = now;

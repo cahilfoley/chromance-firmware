@@ -35,6 +35,8 @@ struct Scene {
 class Show {
  public:
   static constexpr uint32_t kCycleMillis = 30000;
+  /// How long a drawing stays after the last stroke.
+  static constexpr uint32_t kDrawingMillis = 120000;
 
   explicit Show(uint8_t brightness, uint32_t nowMillis = 0);
 
@@ -52,6 +54,10 @@ class Show {
   /// Step through every animation, including the ones that never appear in the automatic cycle.
   void chooseNext(uint32_t nowMillis);
 
+  /// Someone is drawing. Show it until they finish or stop for a while, then go back to what was on.
+  void draw(uint32_t nowMillis);
+  void finishDrawing(uint32_t nowMillis);
+
   /// Swap to the playlist for the time of year.
   void setSeason(Season season, uint32_t nowMillis);
 
@@ -67,6 +73,10 @@ class Show {
   Season season_ = Season::Everyday;
   int playlistIndex_ = 0;
   uint32_t changedAt_ = 0;
+
+  bool drawing_ = false;  ///< Interrupted by draw(). False if LiveDraw was chosen by hand.
+  AnimationId interrupted_ = AnimationId::StarTwinkle;
+  uint32_t drawnAt_ = 0;
 };
 
 }  // namespace chromance

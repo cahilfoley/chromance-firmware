@@ -22,6 +22,7 @@
 #include "chromance/animations/cube_zip.h"
 #include "chromance/animations/front_animations.h"
 #include "chromance/animations/halloween_animations.h"
+#include "chromance/animations/live_draw.h"
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/snake.h"
 #include "chromance/animations/twinkle.h"
@@ -73,6 +74,7 @@ enum class AnimationId : uint8_t {
   SpiderWeb,
   PumpkinHead,
   Kangaroo,
+  LiveDraw,
   LayoutTest,
   Count,
 };
@@ -87,7 +89,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
-    "Layout Test",
+    "Live Draw", "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -149,7 +151,7 @@ class Catalog {
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
-               Kangaroo, LayoutTest>
+               Kangaroo, LiveDraw, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };

@@ -6,5 +6,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2022', // top-level await
+    rollupOptions: { input: ['index.html', 'draw.html'] },
   },
 })

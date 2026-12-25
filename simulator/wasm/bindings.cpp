@@ -95,3 +95,23 @@ EXPORT(render) void render(float dt) {
 }
 
 EXPORT(pixelsPointer) const Light* pixelsPointer() { return average.data(); }
+
+// Drawing. JavaScript puts a message or a saved drawing in the buffer, then says what to do with it.
+
+namespace {
+
+Drawing::Saved drawBuffer;
+
+}  // namespace
+
+EXPORT(drawBufferPointer) uint8_t* drawBufferPointer() { return drawBuffer.data(); }
+EXPORT(drawBufferSize) int drawBufferSize() { return static_cast<int>(drawBuffer.size()); }
+
+/// Carry out the message in the buffer, which has the same format as one sent to the wall.
+EXPORT(runDrawMessage) void runDrawMessage(int size) {
+  DrawCommand command;
+  size_t position = 0;
+  while (readCommand(drawBuffer.data(), static_cast<size_t>(size), position, command)) renderer().draw(command);
+}
+
+EXPORT(loadDrawing) void loadDrawing() { renderer().drawing().load(drawBuffer); }

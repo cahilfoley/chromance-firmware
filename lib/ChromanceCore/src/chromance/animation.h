@@ -6,6 +6,8 @@
 
 namespace chromance {
 
+class Drawing;
+
 /// What an animation has to work with.
 struct Stage {
   const Layout& layout;
@@ -14,6 +16,8 @@ struct Stage {
   float secondsOfDay = -1.0f;
   /// Goes up by one each time an animation is selected. Use it to look different on every visit.
   int visit = 0;
+  /// What people have drawn on their phones. Only LiveDraw uses it.
+  Drawing* drawing = nullptr;
 };
 
 /// Base class for everything that can appear on the wall.

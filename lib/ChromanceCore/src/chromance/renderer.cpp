@@ -24,11 +24,24 @@ bool Renderer::render(const Scene& scene, float dt) {
 
   // While switched off there is nothing to draw, and the animation resumes where it left off.
   if (fade_ > 0.0f) {
-    Stage stage{layout_, random_, secondsOfDay_, visit_};
+    Stage stage{layout_, random_, secondsOfDay_, visit_, &drawing_};
     catalog_.current()->render(stage, frame_, dt);
   }
 
   return writePixels();
+}
+
+void Renderer::draw(const DrawCommand& command) {
+  switch (command.type) {
+    case DrawCommand::Type::Paint:
+      return drawing_.paint(layout_, command.stroke);
+    case DrawCommand::Type::Clear:
+      return drawing_.clear();
+    case DrawCommand::Type::SetFading:
+      return drawing_.setFading(command.fading);
+    case DrawCommand::Type::Finish:
+      return;  // for Show
+  }
 }
 
 void Renderer::updateFade(const Scene& scene, float dt) {
@@ -41,7 +54,7 @@ void Renderer::updateFade(const Scene& scene, float dt) {
     started_ = true;
     frame_.clear();
     visit_ = (visit_ + 1) & 0x7FFF;
-    Stage stage{layout_, random_, secondsOfDay_, visit_};
+    Stage stage{layout_, random_, secondsOfDay_, visit_, &drawing_};
     catalog_.load(current_.animation).start(stage);
   }
 }

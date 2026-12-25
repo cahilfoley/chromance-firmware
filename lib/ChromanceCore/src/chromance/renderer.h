@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "chromance/catalog.h"
+#include "chromance/drawing.h"
 #include "chromance/frame.h"
 #include "chromance/layout.h"
 #include "chromance/show.h"
@@ -21,6 +22,10 @@ class Renderer {
   /// Tell the animations the local time, in seconds since midnight. Only the clock uses it.
   void setTimeOfDay(float seconds) { secondsOfDay_ = seconds; }
 
+  /// Carry out an instruction from a drawing page. It shows while the scene is LiveDraw, and is kept until then.
+  void draw(const DrawCommand& command);
+  Drawing& drawing() { return drawing_; }
+
   /// What every LED should give off, with brightness and fades applied. Indexed by LED.
   const std::array<Light, kLedCount>& pixels() const { return pixels_; }
   const Layout& layout() const { return layout_; }
@@ -35,6 +40,7 @@ class Renderer {
   Layout layout_;
   Random random_;
   Catalog catalog_;
+  Drawing drawing_;
   Frame frame_;
   Scene current_;
   int visit_ = 0;  ///< Counts how many animations have been shown.

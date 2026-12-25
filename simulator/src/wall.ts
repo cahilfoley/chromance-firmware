@@ -14,6 +14,10 @@ interface Exports {
   setTimeOfDay(seconds: number): void
   render(dt: number): void
   pixelsPointer(): number
+  drawBufferPointer(): number
+  drawBufferSize(): number
+  runDrawMessage(size: number): void
+  loadDrawing(): void
 }
 
 export interface Point {
@@ -92,6 +96,25 @@ export class Wall {
     this.wasm.setTimeOfDay(secondsOfDay)
     this.wasm.render(dt)
     return new Uint16Array(this.wasm.memory.buffer, this.wasm.pixelsPointer(), this.leds.length * 3)
+  }
+
+  /** Carry out a message from strokes.ts, exactly as the wall does. */
+  draw(message: Uint8Array): void {
+    const size = this.wasm.drawBufferSize()
+    if (message.length > size) throw new Error(`A drawing message can't be longer than ${size} bytes`)
+    this.drawBuffer().set(message)
+    this.wasm.runDrawMessage(message.length)
+  }
+
+  /** Replace the drawing with one that came from the wall. */
+  loadDrawing(saved: Uint8Array): void {
+    if (saved.length !== this.wasm.drawBufferSize()) throw new Error('This is not a saved drawing')
+    this.drawBuffer().set(saved)
+    this.wasm.loadDrawing()
+  }
+
+  private drawBuffer(): Uint8Array {
+    return new Uint8Array(this.wasm.memory.buffer, this.wasm.drawBufferPointer(), this.wasm.drawBufferSize())
   }
 
   private readString(pointer: number): string {

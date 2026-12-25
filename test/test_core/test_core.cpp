@@ -15,6 +15,7 @@
 #include "chromance/animations/snake.h"
 #include "chromance/apa102.h"
 #include "chromance/daylight.h"
+#include "chromance/drawing.h"
 #include "chromance/cubes.h"
 #include "chromance/pulses.h"
 #include "chromance/renderer.h"
@@ -254,9 +255,18 @@ void test_pulse_field_survives_overload() {
 
 // ---------------------------------------------------------------- renderer
 
+/// Live Draw stays dark until someone draws.
+void scribble(Renderer& renderer) {
+  DrawCommand command;
+  command.type = DrawCommand::Type::Paint;
+  command.stroke = {{-1.0f, 0.0f}, {1.0f, 0.0f}, palette::kRed, 0.3f};
+  renderer.draw(command);
+}
+
 void test_every_animation_draws() {
   for (int id = 0; id < kAnimationCount; id++) {
     const auto renderer = std::make_unique<Renderer>(42);
+    scribble(*renderer);
     bool lit = false;
     for (int i = 0; i < 1500 && !lit; i++) {
       renderer->render(sceneFor(static_cast<AnimationId>(id)), 0.01f);
@@ -522,15 +532,174 @@ void test_season_picks_the_playlist() {
   TEST_ASSERT_TRUE(show.scene().animation == AnimationId::ReadingMode);
 }
 
-void test_button_reaches_everything_but_the_test_pattern() {
+void test_button_skips_the_test_pattern_and_drawing() {
   Show show(255);
   std::set<AnimationId> seen;
   for (int i = 0; i < kAnimationCount; i++) {
     show.chooseNext(0);
     seen.insert(show.scene().animation);
   }
-  TEST_ASSERT_EQUAL(kAnimationCount - 1, seen.size());
+  TEST_ASSERT_EQUAL(kAnimationCount - 2, seen.size());
   TEST_ASSERT_EQUAL(0, seen.count(AnimationId::LayoutTest));
+  TEST_ASSERT_EQUAL(0, seen.count(AnimationId::LiveDraw));
+}
+
+void test_drawing_takes_over_and_gives_back() {
+  Show show(255);
+  const AnimationId before = show.scene().animation;
+  show.draw(1000);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::LiveDraw);
+  // The cycle waits for as long as people keep drawing.
+  const uint8_t revision = show.scene().revision;
+  for (uint32_t now = 1000; now < 500000; now += 10000) {
+    show.draw(now);
+    show.tick(now);
+  }
+  TEST_ASSERT_EQUAL(revision, show.scene().revision);
+  show.setSeason(Season::Christmas, 491000);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::LiveDraw);
+  show.setSeason(Season::Everyday, 491000);
+  show.tick(491000 + Show::kDrawingMillis);
+  TEST_ASSERT_TRUE(show.scene().animation == before);
+
+  // Something chosen by hand comes back too, and is not cycled away.
+  show.choose(AnimationId::Clock, 700000);
+  show.draw(700000);
+  show.finishDrawing(701000);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::Clock);
+  TEST_ASSERT_FALSE(show.autoCycle());
+
+  // Choosing something else ends the drawing.
+  show.draw(702000);
+  show.choose(AnimationId::Rain, 703000);
+  show.tick(703000 + Show::kDrawingMillis);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::Rain);
+
+  // Chosen by hand, it stays.
+  show.choose(AnimationId::LiveDraw, 0);
+  show.draw(1);
+  show.finishDrawing(2);
+  show.tick(10 * Show::kDrawingMillis);
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::LiveDraw);
+}
+
+int litCount(const Drawing& drawing) {
+  int lit = 0;
+  for (int i = 0; i < kLedCount; i++) lit += drawing[i].r + drawing[i].g + drawing[i].b > 0.05f;
+  return lit;
+}
+
+void test_every_touch_lights_something() {
+  const Layout layout;
+  for (float x = -2.6f; x <= 2.6f; x += 0.13f) {
+    for (float y = -2.0f; y <= 2.0f; y += 0.13f) {
+      Drawing drawing;
+      drawing.paint(layout, {{x, y}, {x, y}, palette::kRed, 0.1f});
+      TEST_ASSERT_GREATER_THAN(0, litCount(drawing));
+      TEST_ASSERT_LESS_THAN(60, litCount(drawing));
+    }
+  }
+}
+
+void test_brush_covers_and_erases() {
+  const Layout layout;
+  Drawing drawing;
+  const Stroke wide = {{-3.0f, 0.0f}, {3.0f, 0.0f}, palette::kBlue, 0.5f};
+  drawing.paint(layout, wide);
+  for (int i = 0; i < kLedCount; i++) {
+    const float away = std::fabs(layout.leds[i].position.y);
+    if (away < 0.4f) TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, drawing[i].b);
+    if (away > 0.6f) TEST_ASSERT_EQUAL_FLOAT(0.0f, drawing[i].b);
+  }
+  drawing.paint(layout, {{0.0f, 0.0f}, {0.0f, 0.0f}, palette::kRed, 0.3f});
+  const int hubLed = layout.strips[layout.nodes[kHubNode].strips[0]].ledFromTop(
+      layout.strips[layout.nodes[kHubNode].strips[0]].topNode == kHubNode ? 0 : kLedsPerStrip - 1);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, drawing[hubLed].r);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, drawing[hubLed].b);
+  drawing.paint(layout, {{-3.0f, 0.0f}, {3.0f, 0.0f}, Color{}, 1.0f});
+  TEST_ASSERT_EQUAL(0, litCount(drawing));
+
+  // Fading paint is gone completely after a while.
+  drawing.setFading(true);
+  drawing.paint(layout, wide);
+  for (int i = 0; i < 200; i++) drawing.advance(0.1f);
+  for (int i = 0; i < kLedCount; i++) TEST_ASSERT_EQUAL_FLOAT(0.0f, drawing[i].b);
+}
+
+void test_drawing_survives_saving() {
+  const Layout layout;
+  Drawing drawing;
+  drawing.setFading(true);
+  drawing.paint(layout, {{-1.0f, -1.0f}, {1.0f, 1.0f}, Color(0.8f, 0.4f, 0.1f), 0.4f});
+  Drawing::Saved bytes;
+  drawing.save(bytes);
+  Drawing copy;
+  copy.load(bytes);
+  Drawing::Saved again;
+  copy.save(again);
+  TEST_ASSERT_TRUE(bytes == again);
+  TEST_ASSERT_EQUAL(litCount(drawing), litCount(copy));
+}
+
+void test_draw_messages() {
+  // Red, a radius of 0.3, from (-1, 0.5) to (1.5, -2), then fading on, clear and finish.
+  const uint8_t message[] = {1, 255, 0, 0, 30, 0x18, 0xFC, 0xF4, 0x01, 0xDC, 0x05, 0x30, 0xF8, 3, 1, 2, 4};
+  size_t position = 0;
+  DrawCommand command;
+  TEST_ASSERT_TRUE(readCommand(message, sizeof(message), position, command));
+  TEST_ASSERT_TRUE(command.type == DrawCommand::Type::Paint);
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, command.stroke.color.r);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.3f, command.stroke.radius);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, -1.0f, command.stroke.from.x);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.5f, command.stroke.from.y);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.5f, command.stroke.to.x);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, -2.0f, command.stroke.to.y);
+  TEST_ASSERT_TRUE(readCommand(message, sizeof(message), position, command));
+  TEST_ASSERT_TRUE(command.type == DrawCommand::Type::SetFading && command.fading);
+  TEST_ASSERT_TRUE(readCommand(message, sizeof(message), position, command));
+  TEST_ASSERT_TRUE(command.type == DrawCommand::Type::Clear);
+  TEST_ASSERT_TRUE(readCommand(message, sizeof(message), position, command));
+  TEST_ASSERT_TRUE(command.type == DrawCommand::Type::Finish);
+  TEST_ASSERT_FALSE(readCommand(message, sizeof(message), position, command));
+
+  // Cut off at any point, it reads only whole instructions and never past the end.
+  for (size_t size = 0; size < 13; size++) {
+    position = 0;
+    TEST_ASSERT_FALSE(readCommand(message, size, position, command));
+  }
+  // Rubbish always comes to an end.
+  Random random(3);
+  for (int round = 0; round < 2000; round++) {
+    uint8_t rubbish[64];
+    for (uint8_t& byte : rubbish) byte = static_cast<uint8_t>(random.below(round % 2 == 0 ? 256 : 6));
+    position = 0;
+    size_t before = 0;
+    while (readCommand(rubbish, sizeof(rubbish), position, command)) {
+      TEST_ASSERT_TRUE(position > before && position <= sizeof(rubbish));
+      before = position;
+    }
+  }
+}
+
+void test_strokes_reach_the_leds() {
+  Renderer renderer(1);
+  Scene scene;
+  scene.brightness = 255;
+  scene.animation = AnimationId::Rain;
+  for (int i = 0; i < 1000; i++) renderer.render(scene, 0.002f);
+  // The first stroke comes in before the wall has switched over, and must not get lost.
+  DrawCommand command;
+  command.type = DrawCommand::Type::Paint;
+  command.stroke = {{-3.0f, 0.0f}, {3.0f, 0.0f}, palette::kGreen, 0.4f};
+  renderer.draw(command);
+  scene.animation = AnimationId::LiveDraw;
+  scene.revision++;
+  for (int i = 0; i < 1000; i++) renderer.render(scene, 0.002f);
+  for (int i = 0; i < kLedCount; i++) {
+    const float away = std::fabs(renderer.layout().leds[i].position.y);
+    if (away < 0.3f) TEST_ASSERT_GREATER_THAN(65000, renderer.pixels()[i].g);
+    if (away > 0.5f) TEST_ASSERT_TRUE(renderer.pixels()[i] == Light{});
+  }
 }
 
 void test_daylight_has_no_jumps() {
@@ -623,6 +792,7 @@ void test_snake_eats_and_starts_again() {
 void test_every_animation_survives_odd_frame_times() {
   for (int id = 0; id < kAnimationCount; id++) {
     const auto renderer = std::make_unique<Renderer>(static_cast<uint32_t>(id) + 9);
+    scribble(*renderer);
     Random random(77);
     bool litLately = false;
     for (int i = 0; i < 12000; i++) {
@@ -668,7 +838,13 @@ int main() {
   RUN_TEST(test_season_picks_the_playlist);
   RUN_TEST(test_solid_cubes_cover_the_wall);
   RUN_TEST(test_cube_zip_visits_every_cube_evenly);
-  RUN_TEST(test_button_reaches_everything_but_the_test_pattern);
+  RUN_TEST(test_button_skips_the_test_pattern_and_drawing);
+  RUN_TEST(test_drawing_takes_over_and_gives_back);
+  RUN_TEST(test_every_touch_lights_something);
+  RUN_TEST(test_brush_covers_and_erases);
+  RUN_TEST(test_drawing_survives_saving);
+  RUN_TEST(test_draw_messages);
+  RUN_TEST(test_strokes_reach_the_leds);
   RUN_TEST(test_daylight_has_no_jumps);
   RUN_TEST(test_depth_is_consistent);
   RUN_TEST(test_distance_field);
