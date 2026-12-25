@@ -111,15 +111,17 @@ void UnionJack::render(Stage& stage, Frame& frame, float dt) {
 // ---------------------------------------------------------------- Australian Flag
 
 void AustralianFlag::start(Stage& stage) {
-  // The Jack in one cube: a red cross where the three inner edges meet, inside an outline of white and red.
+  // The Jack in one cube: a red cross where the three inner edges meet, inside a white outline with blue corners.
+  constexpr Color kJackBlue = Color(0.0f, 0.2f, 1.0f);  // brighter than the rest of the flag, or it would get lost
   constexpr int kCanton = 9;  // middle of the top left cube
   const CubeShape jack = cubeAt(stage.layout, kCanton);
   cloth_.fill(kFlagBlue);
   for (int i = 0; i < kLedsPerStrip; i++) {
-    const float fromEnd = static_cast<float>(std::min(i + 1, kLedsPerStrip - i)) / kPitches;
-    const Color outline = mixLight(kFlagRed, kFlagWhite, smooth((fromEnd - 0.1f) / 0.15f));
+    const float along = static_cast<float>(i + 1) / kPitches;  // from the end that touches the cross
+    Color outline = mixLight(kFlagRed, kFlagWhite, smooth((along - 0.1f) / 0.15f));
+    outline = mixLight(outline, kJackBlue, smooth((along - 0.55f) / 0.15f));
     for (const auto& edge : jack.inner) cloth_[stage.layout.strips[edge.strip].ledFromTop(i)] = kFlagRed;
-    for (const auto& edge : jack.outline) cloth_[stage.layout.strips[edge.strip].ledFromTop(i)] = outline;
+    for (const auto& edge : jack.outline) cloth_[ledFrom(stage.layout.strips[edge.strip], edge.from, i)] = outline;
   }
 }
 
@@ -150,6 +152,68 @@ void AustralianFlag::render(Stage& stage, Frame& frame, float dt) {
   }
 
   for (int i = 0; i < kLedCount; i++) frame[i] *= ripple(wind_, layout.leds[i].position);
+}
+
+// ---------------------------------------------------------------- Kangaroo
+
+void Kangaroo::render(Stage& stage, Frame& frame, float dt) {
+  struct Line {
+    int8_t from;
+    int8_t to;
+  };
+  // Side on, facing right.
+  constexpr Line kBody[] = {{4, 11}, {11, 15}, {4, 8}, {8, 15}, {15, 12}, {12, 16}, {16, 18}, {15, 18}, {18, 23}};
+  constexpr Line kEars[] = {{4, 1}, {4, 0}};
+  constexpr Line kSnout = {4, 7};
+  constexpr Line kPaw = {11, 14};
+  constexpr Line kTailDown = {16, 21};
+  constexpr Line kTailUp = {16, 13};
+  constexpr Line kFootDown = {23, 24};
+  constexpr Line kFootForward = {23, 20};
+  constexpr Line kGround[] = {{19, 22}, {22, 24}, {24, 23}, {23, 21}};  // the way it goes by
+  constexpr Color kFur = Color(0.82f, 0.25f, 0.02f);
+  constexpr Color kPale = Color(1.0f, 0.68f, 0.3f);
+  constexpr Color kEarth = Color(0.5f, 0.07f, 0.0f);
+  constexpr Color kGrass = Color(0.25f, 0.5f, 0.0f);
+  constexpr float kHopSeconds = 1.15f;
+
+  clock_ = fract(clock_ + dt / kHopSeconds);
+  // On the ground for the first part of each hop, then up and down again.
+  constexpr float kOnGround = 0.3f;
+  const float flight = clamp01((clock_ - kOnGround) / (1.0f - kOnGround));
+  const float air = smooth(1.8f * sinTurns(0.5f * flight));
+  travelled_ = fract(travelled_ + dt * (0.15f + 0.85f * air) * 0.9f);
+
+  frame.clear();
+  const auto draw = [&](const Line& line, float length, const Color& color, float level) {
+    if (level <= 0.0f) return;
+    const Strip& strip = stage.layout.strips[stripBetween(stage.layout, line.from, line.to)];
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const float along = static_cast<float>(i + 1) / kPitches;
+      const float shape = length >= 1.0f ? 1.0f : smooth((length - along) / 0.2f + 0.5f);
+      Color& pixel = frame[ledFrom(strip, line.from, i)];
+      pixel = mixLight(pixel, color, shape * level);
+    }
+  };
+
+  // Tufts of grass on red earth go by whenever it is in the air.
+  for (int g = 0; g < static_cast<int>(std::size(kGround)); g++) {
+    const Strip& strip = stage.layout.strips[stripBetween(stage.layout, kGround[g].from, kGround[g].to)];
+    for (int i = 0; i < kLedsPerStrip; i++) {
+      const float along = static_cast<float>(g) + static_cast<float>(i + 1) / kPitches;
+      const float tuft = smooth(2.2f * sinTurns(along - travelled_) - 1.0f);
+      frame[ledFrom(strip, kGround[g].from, i)] = mix(kEarth, kGrass, tuft) * 0.8f;
+    }
+  }
+
+  for (const Line& line : kBody) draw(line, 1.0f, kFur, 1.0f);
+  for (const Line& line : kEars) draw(line, 0.62f + 0.12f * air, kPale, 1.0f);
+  draw(kSnout, 0.8f, kPale, 1.0f);
+  draw(kPaw, 0.5f + 0.2f * air, kPale, 1.0f);
+  draw(kTailDown, 1.0f, kFur, 1.0f - air);
+  draw(kTailUp, 1.0f, kFur, air);
+  draw(kFootDown, 0.85f, kPale, 1.0f - air);
+  draw(kFootForward, 0.75f, kPale, air);
 }
 
 }  // namespace chromance

@@ -31,8 +31,9 @@ class CubeZip : public Animation {
   int pickCorner(Stage& stage);
   /// Pick the next cube, and the way there along the strips.
   void aim(Stage& stage);
-  /// How far the light has come, in strips, since the cube began to collapse.
-  float travelled() const;
+  float zipSeconds() const;
+  /// How far along the path the spark is, in strips.
+  float headAt(float clock) const;
 
   const Config config_;
   CubeShape from_;

@@ -185,7 +185,10 @@ void CubeSwing::start(Stage& stage) {
         const int led = layout.strips[edge.strip].ledFromTop(i);
         const Point p = layout.leds[led].position;
         outlines_[c].leds[count] = static_cast<int16_t>(led);
-        outlines_[c].bearings[count] = fract(std::atan2(p.x - middle.x, middle.y - p.y) / (2.0f * kPi));
+        const float bearing = 6.0f * fract(std::atan2(p.x - middle.x, middle.y - p.y) / (2.0f * kPi));
+        const float edgeIndex = fastFloor(bearing);
+        const float fromCentre = std::tan((bearing - edgeIndex - 0.5f) * kPi / 3.0f) * 0.8660254f;
+        outlines_[c].along[count] = edgeIndex + 0.5f + fromCentre;
         count++;
       }
     }
@@ -193,11 +196,11 @@ void CubeSwing::start(Stage& stage) {
 }
 
 void CubeSwing::render(Stage&, Frame& frame, float dt) {
-  constexpr float kSwingSeconds = 2.1f;
-  constexpr float kTurns = 1.25f;
-  constexpr float kStagger = 0.22f;
-  constexpr float kHueSeconds = 50.0f;
+  constexpr float kSwingSeconds = 3.4f;
   constexpr float kPeriod = 2.0f * kSwingSeconds;
+  constexpr float kSwingEdges = 5.0f;  // an odd number, so the lit and unlit edges change places
+  constexpr float kEdgeSoftness = 0.22f;
+  constexpr float kHueSeconds = 50.0f;
 
   clock_ += dt;
   if (clock_ >= kPeriod) clock_ = std::fmod(clock_, kPeriod);
@@ -205,38 +208,26 @@ void CubeSwing::render(Stage&, Frame& frame, float dt) {
 
   // A weight on a spring that is let go: it gathers speed, overshoots by about a tenth and settles.
   const auto spring = [](float t) {
-    constexpr float kDamping = 2.6f;
-    constexpr float kFrequency = 3.6f;  // radians per second
-    if (t <= 0.0f) return 0.0f;
+    constexpr float kDamping = 1.7f;
+    constexpr float kFrequency = 2.3f;  // radians per second
     const float phase = kFrequency * t / (2.0f * kPi);
     return 1.0f - std::exp2(-1.442695f * kDamping * t) * (sinTurns(phase + 0.25f) + kDamping / kFrequency * sinTurns(phase));
   };
-  const auto angleAt = [&](float t) {
-    t = fract(t / kPeriod) * kPeriod;
-    // The last swing is still settling when the next one starts, so add the two together.
-    if (t < kSwingSeconds) return kTurns * (1.0f + spring(t) - spring(t + kSwingSeconds));
-    return kTurns * (spring(t) - spring(t - kSwingSeconds));
-  };
+  // The last swing is still settling when the next one starts, so add the two together.
+  const float swung = clock_ < kSwingSeconds ? 1.0f + spring(clock_) - spring(clock_ + kSwingSeconds)
+                                             : spring(clock_) - spring(clock_ - kSwingSeconds);
+  const float turned = kSwingEdges * swung;
 
   frame.clear();
   for (int c = 0; c < kCubes; c++) {
-    const float t = clock_ - kStagger * static_cast<float>(c);
-    const float angle = angleAt(t);
-    const float speed = (angle - angleAt(t - 0.02f)) * 50.0f;  // turns per second
-    const float hue = hue_ + static_cast<float>(c) / 3.0f;
-    const Color rest = themedRainbow(hue) * 0.38f;
-    const Color bright = mix(themedRainbow(hue + 0.08f), palette::kWhite, 0.15f);
-    // Two bright stretches on opposite sides. The faster they go, the longer the streak behind them, up to where the
-    // other one starts.
-    constexpr float kFront = 0.08f;
-    const float perFront = 1.0f / kFront;
-    const float perStreak = 1.0f / std::min(kFront + 0.12f * std::fabs(speed), 0.24f);
+    const Color lit = themedRainbow(hue_ + static_cast<float>(c) / 3.0f);
+    const Color unlit = lit * 0.26f;
     for (int i = 0; i < kOutlineLeds; i++) {
-      float ahead = 2.0f * (outlines_[c].bearings[i] - angle);
-      ahead = 0.5f * (ahead - fastFloor(ahead + 0.5f));  // from the nearer stretch, -0.25 to 0.25 of a turn
-      if (speed < 0.0f) ahead = -ahead;
-      const float light = smooth(1.0f - (ahead > 0.0f ? ahead * perFront : -ahead * perStreak));
-      frame[outlines_[c].leds[i]] = mixLight(rest, bright, light);
+      // One edge lit, one edge dark, all the way round. At rest they line up with the edges of the cube.
+      const float phase = 2.0f * fract(0.5f * (outlines_[c].along[i] - turned));
+      const float inside = 0.5f - std::fabs(phase - 0.5f);  // from the nearer end of a lit edge
+      const float wrapped = phase > 1.5f ? phase - 2.0f : inside;
+      frame[outlines_[c].leds[i]] = mixLight(unlit, lit, smooth(wrapped / kEdgeSoftness + 0.5f));
     }
   }
 }

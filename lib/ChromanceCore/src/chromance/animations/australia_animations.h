@@ -49,4 +49,14 @@ class AustralianFlag : public Animation {
   float twinkle_ = 0.0f;
 };
 
+/// A kangaroo, side on, hopping over grass and red earth.
+class Kangaroo : public Animation {
+ public:
+  void render(Stage& stage, Frame& frame, float dt) override;
+
+ private:
+  float clock_ = 0.0f;      ///< Hops, from landing to landing.
+  float travelled_ = 0.0f;  ///< Tufts of grass gone by.
+};
+
 }  // namespace chromance

@@ -20,7 +20,7 @@ const GROUPS: [Group, string][] = [
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
-  cubeSwing: 'Three cube outlines swing round one way, overshoot, settle and swing back.',
+  cubeSwing: 'Lit edges swing round three cubes together, one way and then the other.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
   spookyPulses: 'Orange and purple pulses leave together.',
   spiderWeb: 'A web spins itself from the centre, then a spider scuttles about and makes it tremble.',
@@ -28,13 +28,15 @@ const NOTES: Record<string, string> = {
   pumpkinHead: 'A giant jack-o\'-lantern with a flickering candle. Watch for the wink.',
   champagne: 'Bubbles rise through gold and pop at the top.',
   christmasCubeZip: 'Cube Zip in red, green, white and gold.',
-  cubeZip: 'A cube collapses into its middle, zips somewhere else and draws itself again.',
+  cubeZip: 'A cube collapses, zips somewhere else, then opens again. Three separate moves.',
   cubeStack: 'Cubes fill with colour from the bottom up, light sweeps over them, then they drain.',
   cubeDisco: 'Every cube has its own colour, and a few swap on each beat.',
   cubeSpin: 'A beam turns inside every cube.',
   greenAndGold: 'Green and gold pulses leave together.',
   goldenWattle: 'Gold blossoms open and fade on green branches.',
   unionJack: 'The crosses on blue, rippling like cloth.',
+  christmasSparkle: 'Quicker now, with three times the lights and a white glint.',
+  kangaroo: 'Hopping over grass and red earth. The tail lifts in the air.',
   australianFlag: 'The Jack and the big star on the left, the Southern Cross on the right.',
   aussieFireworks: 'Green and gold rockets climb the strips, burst and crackle.',
   candyCanePulses: 'White, green and red now leave together.',

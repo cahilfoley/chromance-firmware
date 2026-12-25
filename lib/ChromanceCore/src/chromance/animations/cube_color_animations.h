@@ -51,8 +51,8 @@ class CubeSpin : public Animation {
   float hue_ = 0.0f;
 };
 
-/// The outlines of three separate cubes swing round one way, overshoot, settle and swing back, like toys on a twisted
-/// string.
+/// Lit edges swing round the outlines of three cubes together: one way, a little too far, back to rest, and then the
+/// other way.
 class CubeSwing : public Animation {
  public:
   void start(Stage& stage) override;
@@ -64,7 +64,7 @@ class CubeSwing : public Animation {
 
   struct Outline {
     std::array<int16_t, kOutlineLeds> leds{};
-    std::array<float, kOutlineLeds> bearings{};
+    std::array<float, kOutlineLeds> along{};  ///< Edges clockwise from the top.
   };
 
   std::array<Outline, kCubes> outlines_;

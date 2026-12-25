@@ -73,6 +73,7 @@ enum class AnimationId : uint8_t {
   SpiderWeb,
   RedbackSpider,
   PumpkinHead,
+  Kangaroo,
   LayoutTest,
   Count,
 };
@@ -86,7 +87,8 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Cube Zip",
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
-    "Spooky Pulses", "Spider Web",        "Redback Spider",    "Pumpkin Head",     "Layout Test",
+    "Spooky Pulses", "Spider Web",        "Redback Spider",    "Pumpkin Head",     "Kangaroo",
+    "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -114,7 +116,7 @@ constexpr AnimationId kNewYearPlaylist[] = {
 };
 /// Automatic cycle around the 26th of January.
 constexpr AnimationId kAustraliaPlaylist[] = {
-    AnimationId::AustralianFlag, AnimationId::GreenAndGold,    AnimationId::GoldenWattle,
+    AnimationId::AustralianFlag, AnimationId::GreenAndGold,    AnimationId::Kangaroo, AnimationId::GoldenWattle,
     AnimationId::UnionJack,      AnimationId::AussieFireworks,
 };
 /// Automatic cycle in the last week of October.
@@ -150,7 +152,7 @@ class Catalog {
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, RedbackSpider, PumpkinHead,
-               LayoutTest>
+               Kangaroo, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };

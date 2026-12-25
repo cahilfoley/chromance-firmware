@@ -18,6 +18,12 @@ constexpr float smooth(float t) {
   return t * t * (3.0f - 2.0f * t);
 }
 
+/// Like smooth(), but gentler at both ends and quicker in between.
+constexpr float smoother(float t) {
+  t = clamp01(t);
+  return t * t * t * (t * (6.0f * t - 15.0f) + 10.0f);
+}
+
 /// Ease from 0 to 1 so that the *light* rises smoothly: the square root cancels the squaring in Renderer. For the moving
 /// edge of something on a dark background. Spread it over about three LEDs or more, or it will hop from LED to LED.
 inline float glide(float t) {
