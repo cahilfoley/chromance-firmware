@@ -12,7 +12,7 @@ class Snowfall : public Animation {
   void render(Stage& stage, Frame& frame, float dt) override;
 
  private:
-  static constexpr int kFlakes = 18;
+  static constexpr int kFlakes = 44;
 
   struct Flake {
     // It is drawn over the joints as well, so it needs to know where it came from and where it goes next.
@@ -24,7 +24,6 @@ class Snowfall : public Animation {
     float landed = 0.0f;    ///< 0 to 1 while it turns into lying snow.
     float speed = 0.0f;     ///< Pitches per second, straight down.
     float pace = 1.0f;      ///< Slower on slopes. Changes gently.
-    float radius = 0.0f;    ///< Pitches.
     float level = 1.0f;     ///< Of light.
     float sway = 0.0f;
     float swayRate = 0.0f;  ///< Turns per second.

@@ -22,25 +22,24 @@ void Snowfall::enterStrip(Stage& stage, Flake& flake, int8_t strip) {
   flake.nextStrip = randomWayDown(stage, stage.layout.strips[strip].bottomNode);
   // Snow lies on slopes but slides off uprights.
   const bool slope = stage.layout.strips[strip].descent != Direction::Down;
-  const bool settles = slope && stage.random.below(4) == 0;
-  flake.settleAt = settles ? stage.random.between(6.0f, kPitches - 2.0f) : 100.0f * kPitches;
+  const bool settles = slope && stage.random.below(6) == 0;
+  flake.settleAt = settles ? stage.random.between(5.0f, kPitches - 2.0f) : 100.0f * kPitches;
 }
 
 /// Start a new flake just above the wall, so that it drifts into view.
 void Snowfall::release(Stage& stage, Flake& flake) {
   constexpr int kTopNodes[] = {0, 1, 2, 3, 6};
-  // The near ones are bigger and brighter, and seem to fall faster.
+  // The near ones are brighter, and seem to fall faster.
   const float near = stage.random.between(0.0f, 1.0f);
-  flake.speed = lerp(2.6f, 4.4f, near);
-  flake.radius = lerp(3.0f, 3.8f, near);
-  flake.level = lerp(0.4f, 1.0f, near);
+  flake.speed = lerp(2.8f, 5.2f, near);
+  flake.level = lerp(0.3f, 1.0f, near);
   flake.pace = 1.0f;
   flake.landed = 0.0f;
   flake.sway = stage.random.between(0.0f, 1.0f);
   flake.swayRate = stage.random.between(0.18f, 0.32f);
   enterStrip(stage, flake, randomWayDown(stage, kTopNodes[stage.random.below(5)]));
   flake.lastStrip = Node::kNoStrip;
-  flake.position = -flake.radius;
+  flake.position = -1.0f;
 }
 
 void Snowfall::start(Stage& stage) {
@@ -50,13 +49,13 @@ void Snowfall::start(Stage& stage) {
     // Spread them over the wall so it is already snowing when the animation appears.
     enterStrip(stage, flake, static_cast<int8_t>(stage.random.below(kStripCount)));
     flake.lastStrip = Node::kNoStrip;
-    flake.position = stage.random.between(0.0f, 5.0f);
+    flake.position = stage.random.between(0.0f, 6.0f);
   }
 }
 
 /// Drift down with gentle lulls, and carry on over the joints without a hitch.
 void Snowfall::fall(Stage& stage, Flake& flake, float dt) {
-  constexpr float kBrakingPitches = 5.0f;
+  constexpr float kBrakingPitches = 4.0f;
 
   const bool upright = stage.layout.strips[flake.strip].descent == Direction::Down;
   flake.pace += ((upright ? 1.0f : 0.75f) - flake.pace) * std::min(1.0f, 2.0f * dt);
@@ -65,7 +64,7 @@ void Snowfall::fall(Stage& stage, Flake& flake, float dt) {
   flake.position += flake.speed * flake.pace * (1.0f + 0.4f * sinTurns(flake.sway)) * braking * dt;
 
   if (flake.nextStrip == Node::kNoStrip) {
-    if (flake.position >= kPitches + flake.radius) release(stage, flake);  // out of sight below the wall
+    if (flake.position >= kPitches + 1.0f) release(stage, flake);  // out of sight below the wall
   } else if (flake.position >= kPitches) {
     flake.position -= kPitches;
     enterStrip(stage, flake, flake.nextStrip);
@@ -74,12 +73,12 @@ void Snowfall::fall(Stage& stage, Flake& flake, float dt) {
 
 /// Melt into the snow on the strip: the patch grows as the flake fades.
 void Snowfall::settle(const Strip& strip, Flake& flake, float dt) {
-  constexpr float kLandingSeconds = 1.4f;
-  constexpr float kPatchRadius = 4.0f;  // pitches
+  constexpr float kLandingSeconds = 1.2f;
+  constexpr float kPatchRadius = 3.0f;  // pitches
 
   const float before = smooth(flake.landed);
   flake.landed = std::min(1.0f, flake.landed + dt / kLandingSeconds);
-  const float added = 0.6f * (smooth(flake.landed) - before);
+  const float added = 0.5f * (smooth(flake.landed) - before);
   for (int i = 0; i < kLedsPerStrip; i++) {
     const float away = std::fabs(static_cast<float>(i + 1) - flake.settleAt) * (1.0f / kPatchRadius);
     float& level = settled_[strip.ledFromTop(i)];
@@ -87,22 +86,32 @@ void Snowfall::settle(const Strip& strip, Flake& flake, float dt) {
   }
 }
 
+/// A flake is one LED's worth of light, shared between the two LEDs it is passing. As one dims the other brightens by the
+/// same amount, so the speck slides along instead of hopping.
 void Snowfall::draw(const Layout& layout, Frame& frame, const Flake& flake) {
-  const float perPitch = 1.0f / flake.radius;
+  constexpr float kLastLed = static_cast<float>(kLedsPerStrip);  // LED i sits i + 1 pitches down the strip
+
   const float light = flake.level * (1.0f - smooth(flake.landed));
-  const auto drawOn = [&](int8_t stripIndex, float position) {
-    if (stripIndex == Node::kNoStrip) return;
-    const int first = std::max(0, static_cast<int>(position - flake.radius));
-    const int last = std::min(kLedsPerStrip - 1, static_cast<int>(position + flake.radius));
-    for (int i = first; i <= last; i++) {
-      const float away = std::fabs(static_cast<float>(i + 1) - position) * perPitch;
-      Color& pixel = frame[layout.strips[stripIndex].ledFromTop(i)];
-      pixel = mixLight(pixel, palette::kWhite, light * smooth(1.0f - away));
-    }
+  const auto lightUp = [&](int8_t strip, int i, float share) {
+    if (strip == Node::kNoStrip) return;
+    Color& pixel = frame[layout.strips[strip].ledFromTop(i)];
+    pixel = mixLight(pixel, palette::kWhite, light * share);
   };
-  drawOn(flake.strip, flake.position);
-  if (flake.position < flake.radius) drawOn(flake.lastStrip, flake.position + kPitches);
-  if (flake.position > kPitches - flake.radius) drawOn(flake.nextStrip, flake.position - kPitches);
+  // There is no LED at the joints, so that step is two pitches long.
+  if (flake.position < 1.0f) {
+    const float share = 0.5f * (flake.position + 1.0f);
+    lightUp(flake.lastStrip, kLedsPerStrip - 1, 1.0f - share);
+    lightUp(flake.strip, 0, share);
+  } else if (flake.position >= kLastLed) {
+    const float share = 0.5f * (flake.position - kLastLed);
+    lightUp(flake.strip, kLedsPerStrip - 1, 1.0f - share);
+    lightUp(flake.nextStrip, 0, share);
+  } else {
+    const int below = static_cast<int>(flake.position);
+    const float share = flake.position - static_cast<float>(below);
+    lightUp(flake.strip, below - 1, 1.0f - share);
+    lightUp(flake.strip, below, share);
+  }
 }
 
 void Snowfall::render(Stage& stage, Frame& frame, float dt) {
