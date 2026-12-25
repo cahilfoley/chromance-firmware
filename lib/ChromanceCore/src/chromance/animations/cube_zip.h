@@ -24,6 +24,7 @@ class CubeZip : public Animation {
     float openSeconds;
     Ease open;
     float restSeconds;
+    bool unfold;  ///< Open from where the spark first touches the cube, instead of from its middle.
   };
 
   struct Config {
@@ -46,6 +47,8 @@ class CubeZip : public Animation {
 
   Color nextColor();
   int pickCorner(Stage& stage);
+  /// Measure along the edges of the new cube only.
+  void measureCube(const Layout& layout, int source);
   /// Pick the next cube, and the way there along the strips.
   void aim(Stage& stage);
   float zipStart() const { return config_.motion.collapseSeconds - config_.motion.zipLead; }
@@ -57,11 +60,11 @@ class CubeZip : public Animation {
   const Config config_;
   CubeShape from_;
   CubeShape to_;
-  std::array<CubeShape::Edge, kLongestPath> path_{};  ///< Strips from one cube's middle to the other's.
+  std::array<CubeShape::Edge, kLongestPath> path_{};  ///< Strips from one cube's middle to where the other opens.
   int pathLength_ = 0;
   std::array<int8_t, kRemembered> recent_{};  ///< Corners of the latest cubes, which have to wait their turn.
   int visits_ = 0;
-  DistanceField toTarget_;
+  DistanceField distances_;  ///< Along the new cube's own edges, from where it starts to open.
   Color fromColor_;
   Color toColor_;
   float hue_ = 0.0f;
@@ -75,5 +78,7 @@ extern const CubeZip::Config kChristmasZip;
 extern const CubeZip::Config kRelayZip;
 extern const CubeZip::Config kCometZip;
 extern const CubeZip::Config kWhipZip;
+extern const CubeZip::Config kWhipCentreZip;
+extern const CubeZip::Config kWhipUnfoldZip;
 
 }  // namespace chromance

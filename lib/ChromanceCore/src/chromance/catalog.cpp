@@ -102,6 +102,10 @@ Animation& Catalog::load(AnimationId id) {
         return make<CubeZip>(kCometZip);
       case AnimationId::CubeZipWhip:
         return make<CubeZip>(kWhipZip);
+      case AnimationId::CubeZipWhipCentre:
+        return make<CubeZip>(kWhipCentreZip);
+      case AnimationId::CubeZipWhipUnfold:
+        return make<CubeZip>(kWhipUnfoldZip);
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

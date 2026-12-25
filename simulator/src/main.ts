@@ -30,6 +30,8 @@ const NOTES: Record<string, string> = {
   cubeZip: 'One flowing movement from cube to cube.',
   cubeZipRelay: 'Three gentle moves, each starting before the last one ends.',
   cubeZipComet: 'The spark leaves early, and its long tail pours into the next cube.',
+  cubeZipWhipCentre: 'Whip, but the spark reaches the middle before the cube opens.',
+  cubeZipWhipUnfold: 'Whip, but the cube unfolds from the corner where the spark arrives.',
   cubeZipWhip: 'Snaps shut, flings the spark, then slows down hard as the next cube opens.',
   cubeStack: 'Cubes fill with colour from the bottom up, light sweeps over them, then they drain.',
   cubeDisco: 'Every cube has its own colour, and a few swap on each beat.',

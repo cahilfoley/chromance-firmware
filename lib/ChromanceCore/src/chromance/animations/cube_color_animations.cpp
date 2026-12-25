@@ -196,9 +196,10 @@ void CubeSwing::start(Stage& stage) {
 }
 
 void CubeSwing::render(Stage&, Frame& frame, float dt) {
-  constexpr float kSwingSeconds = 2.2f;
+  constexpr float kSwingSeconds = 2.4f;
+  constexpr float kPullSeconds = 1.2f;
   constexpr float kSwingEdges = 5.0f;  // an odd number, so the lit and unlit edges change places
-  constexpr float kPull = 2.3f;        // per second
+  constexpr float kPull = 3.6f;        // per second
   constexpr float kEdgeSoftness = 0.22f;
   constexpr float kHueSeconds = 50.0f;
 
@@ -206,16 +207,18 @@ void CubeSwing::render(Stage&, Frame& frame, float dt) {
   clock_ += dt;
   if (clock_ >= kSwingSeconds) {
     clock_ = std::fmod(clock_, kSwingSeconds);
-    target_ = target_ > 0.0f ? 0.0f : kSwingEdges;
+    forwards_ = !forwards_;
   }
 
-  // Pulled towards the target, but held back so that it never overshoots: off quickly, then slower and slower. The target
-  // changes sides while it is still creeping closer, so it turns round without a rest. This is the exact solution for a
-  // critically damped spring, so it looks the same at any frame rate.
-  const float away = turned_ - target_;
+  // Like a weight on a spring whose other end is carried across by hand. The pull builds up gradually, so the weight
+  // turns round softly, and it slows down more and more as it catches up. This solves a critically damped spring exactly
+  // for each frame, so it stays calm at any frame rate.
+  const float carried = smooth(clock_ / kPullSeconds);
+  const float target = kSwingEdges * (forwards_ ? carried : 1.0f - carried);
+  const float away = turned_ - target;
   const float drift = (speed_ + kPull * away) * dt;
   const float decay = std::exp2(-1.442695f * kPull * dt);
-  turned_ = target_ + (away + drift) * decay;
+  turned_ = target + (away + drift) * decay;
   speed_ = (speed_ - kPull * drift) * decay;
 
   frame.clear();

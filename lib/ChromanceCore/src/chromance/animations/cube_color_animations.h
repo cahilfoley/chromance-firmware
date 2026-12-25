@@ -69,8 +69,8 @@ class CubeSwing : public Animation {
 
   std::array<Outline, kCubes> outlines_;
   float clock_ = 0.0f;   ///< Seconds since it last changed direction.
-  float target_ = 5.0f;  ///< Where it is swinging to, in edges clockwise.
-  float turned_ = 0.0f;
+  bool forwards_ = true;
+  float turned_ = 0.0f;  ///< Edges clockwise.
   float speed_ = 0.0f;   ///< Edges per second.
   float hue_ = 0.0f;
 };
