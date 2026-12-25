@@ -13,6 +13,7 @@ const GROUPS: [Group, string][] = [
   ['trial', 'New: keep it?'],
   ['newYear', 'New Year'],
   ['australia', 'Australia Day'],
+  ['halloween', 'Halloween'],
   ['christmas', 'Christmas'],
   ['everyday', 'Everyday'],
 ]
@@ -21,6 +22,10 @@ const GROUPS: [Group, string][] = [
 const NOTES: Record<string, string> = {
   cubeSwing: 'Three cube outlines swing round one way, overshoot, settle and swing back.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
+  spookyPulses: 'Orange and purple pulses leave together.',
+  spiderWeb: 'A web spins itself from the centre, then a spider scuttles about and makes it tremble.',
+  redbackSpider: 'The bottom cube is its body, with the red stripe. It creeps, and sometimes rears up.',
+  pumpkinHead: 'A giant jack-o\'-lantern with a flickering candle. Watch for the wink.',
   champagne: 'Bubbles rise through gold and pop at the top.',
   christmasCubeZip: 'Cube Zip in red, green, white and gold.',
   cubeZip: 'A cube collapses into its middle, zips somewhere else and draws itself again.',

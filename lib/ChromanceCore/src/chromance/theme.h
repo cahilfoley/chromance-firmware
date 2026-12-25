@@ -36,6 +36,7 @@ constexpr Color kChristmas[] = {kRed, kGreen, kWhite, kGold};
 constexpr Color kCandyCane[] = {Color(0.88f, 0.84f, 0.77f), kGreen, kRed};
 constexpr Color kChristmasCubes[] = {kRed, kGreen, Color(0.88f, 0.84f, 0.77f), Color(1.0f, 0.62f, 0.05f)};
 constexpr Color kAustralia[] = {Color(1.0f, 0.74f, 0.0f), Color(0.0f, 0.85f, 0.2f)};
+constexpr Color kHalloween[] = {Color(1.0f, 0.34f, 0.0f), Color(0.55f, 0.0f, 1.0f)};
 constexpr Color kNewYear[] = {Color(1.0f, 0.7f, 0.1f), Color(1.0f, 0.0f, 0.5f), Color(0.0f, 0.75f, 1.0f),
                               Color(0.8f, 0.8f, 0.85f), Color(0.55f, 0.0f, 1.0f), Color(1.0f, 0.12f, 0.0f)};
 

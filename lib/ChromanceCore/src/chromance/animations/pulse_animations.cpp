@@ -20,6 +20,8 @@ const WanderingPulses::Config kCandyCanePulses = {
 
 const WanderingPulses::Config kGreenAndGold = {
     palette::kAustralia, static_cast<int>(std::size(palette::kAustralia)), 1.6f, 2.8f, 4.9f, 6.3f, true};
+const WanderingPulses::Config kSpookyPulses = {
+    palette::kHalloween, static_cast<int>(std::size(palette::kHalloween)), 1.7f, 3.0f, 4.9f, 6.3f, true};
 
 void PulseAnimation::start(Stage&) {
   pulses_.clear();

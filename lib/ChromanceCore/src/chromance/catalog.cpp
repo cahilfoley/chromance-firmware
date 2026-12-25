@@ -88,6 +88,14 @@ Animation& Catalog::load(AnimationId id) {
         return make<Champagne>();
       case AnimationId::CubeSwing:
         return make<CubeSwing>();
+      case AnimationId::SpookyPulses:
+        return make<WanderingPulses>(kSpookyPulses);
+      case AnimationId::SpiderWeb:
+        return make<SpiderWeb>();
+      case AnimationId::RedbackSpider:
+        return make<RedbackSpider>();
+      case AnimationId::PumpkinHead:
+        return make<PumpkinHead>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

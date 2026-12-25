@@ -22,7 +22,7 @@ export interface Point {
 }
 
 /** In the order the WASM module numbers them. */
-const GROUPS = ['everyday', 'christmas', 'australia', 'trial', 'newYear'] as const
+const GROUPS = ['everyday', 'christmas', 'australia', 'trial', 'newYear', 'halloween'] as const
 export type Group = (typeof GROUPS)[number]
 
 export interface AnimationInfo {

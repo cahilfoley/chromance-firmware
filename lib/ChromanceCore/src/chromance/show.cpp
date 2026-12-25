@@ -54,6 +54,8 @@ void Show::showFromPlaylist(uint32_t nowMillis) {
       return showNext(kNewYearPlaylist);
     case Season::AustraliaDay:
       return showNext(kAustraliaPlaylist);
+    case Season::Halloween:
+      return showNext(kHalloweenPlaylist);
   }
 }
 

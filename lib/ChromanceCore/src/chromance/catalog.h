@@ -21,6 +21,7 @@
 #include "chromance/animations/cube_color_animations.h"
 #include "chromance/animations/cube_zip.h"
 #include "chromance/animations/front_animations.h"
+#include "chromance/animations/halloween_animations.h"
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/snake.h"
 #include "chromance/animations/twinkle.h"
@@ -68,6 +69,10 @@ enum class AnimationId : uint8_t {
   NewYearFireworks,
   Champagne,
   CubeSwing,
+  SpookyPulses,
+  SpiderWeb,
+  RedbackSpider,
+  PumpkinHead,
   LayoutTest,
   Count,
 };
@@ -81,7 +86,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Cube Zip",
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
-    "Layout Test",
+    "Spooky Pulses", "Spider Web",        "Redback Spider",    "Pumpkin Head",     "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -112,6 +117,10 @@ constexpr AnimationId kAustraliaPlaylist[] = {
     AnimationId::AustralianFlag, AnimationId::GreenAndGold,    AnimationId::GoldenWattle,
     AnimationId::UnionJack,      AnimationId::AussieFireworks,
 };
+/// Automatic cycle in the last week of October.
+constexpr AnimationId kHalloweenPlaylist[] = {
+    AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::RedbackSpider, AnimationId::SpiderWeb,
+};
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
 constexpr AnimationId kCandidates[] = {
     AnimationId::CubeSwing,
@@ -140,7 +149,8 @@ class Catalog {
   std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
-               UnionJack, AustralianFlag, Fireworks, Champagne, LayoutTest>
+               UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, RedbackSpider, PumpkinHead,
+               LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };
