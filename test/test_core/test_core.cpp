@@ -281,7 +281,8 @@ void test_moving_edges_are_soft() {
   std::vector<AnimationId> ids = {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
                                   AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack,
                                   AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
-                                  AnimationId::ChristmasCubeZip, AnimationId::CubeThread, AnimationId::Murmuration, AnimationId::Kangaroo};
+                                  AnimationId::ChristmasCubeZip, AnimationId::CubeThread, AnimationId::Murmuration, AnimationId::Kangaroo,
+                                  AnimationId::Snowfall};
   ids.insert(ids.end(), kCandidates.begin(), kCandidates.end());
   for (const AnimationId id : ids) {
     const auto renderer = std::make_unique<Renderer>(42);

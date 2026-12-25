@@ -15,16 +15,26 @@ class Snowfall : public Animation {
   static constexpr int kFlakes = 18;
 
   struct Flake {
-    float position = 0.0f;  ///< LED pitches below the node it last passed.
-    float speed = 0.0f;     ///< Pitches per second.
-    float level = 1.0f;
-    float sway = 0.0f;
-    float settleAt = 0.0f;  ///< Where on this strip it will come to rest. Past the end if it won't.
+    // It is drawn over the joints as well, so it needs to know where it came from and where it goes next.
+    int8_t lastStrip = Node::kNoStrip;
     int8_t strip = 0;
+    int8_t nextStrip = Node::kNoStrip;
+    float position = 0.0f;  ///< LED pitches below the top of `strip`.
+    float settleAt = 0.0f;  ///< Where on this strip it will come to rest. Far past the end if it won't.
+    float landed = 0.0f;    ///< 0 to 1 while it turns into lying snow.
+    float speed = 0.0f;     ///< Pitches per second, straight down.
+    float pace = 1.0f;      ///< Slower on slopes. Changes gently.
+    float radius = 0.0f;    ///< Pitches.
+    float level = 1.0f;     ///< Of light.
+    float sway = 0.0f;
+    float swayRate = 0.0f;  ///< Turns per second.
   };
 
   static void enterStrip(Stage& stage, Flake& flake, int8_t strip);
   static void release(Stage& stage, Flake& flake);
+  static void fall(Stage& stage, Flake& flake, float dt);
+  void settle(const Strip& strip, Flake& flake, float dt);
+  static void draw(const Layout& layout, Frame& frame, const Flake& flake);
 
   std::array<Flake, kFlakes> flakes_;
   std::array<float, kLedCount> settled_{};

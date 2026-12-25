@@ -12,29 +12,35 @@ constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
 constexpr Color kSnow = Color(0.8f, 0.9f, 1.0f);
 constexpr Color kNight = Color(0.0f, 0.12f, 0.42f);
 
-Color brighter(const Color& a, const Color& b) {
-  return {std::max(a.r, b.r), std::max(a.g, b.g), std::max(a.b, b.b)};
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------- Snowfall
 
 void Snowfall::enterStrip(Stage& stage, Flake& flake, int8_t strip) {
+  flake.lastStrip = flake.strip;
   flake.strip = strip;
-  flake.position = 0.0f;
+  flake.nextStrip = randomWayDown(stage, stage.layout.strips[strip].bottomNode);
   // Snow lies on slopes but slides off uprights.
   const bool slope = stage.layout.strips[strip].descent != Direction::Down;
   const bool settles = slope && stage.random.below(4) == 0;
-  flake.settleAt = settles ? stage.random.between(2.0f, kPitches - 1.0f) : 2.0f * kPitches;
+  flake.settleAt = settles ? stage.random.between(6.0f, kPitches - 2.0f) : 100.0f * kPitches;
 }
 
+/// Start a new flake just above the wall, so that it drifts into view.
 void Snowfall::release(Stage& stage, Flake& flake) {
   constexpr int kTopNodes[] = {0, 1, 2, 3, 6};
-  flake.speed = stage.random.between(3.0f, 6.5f);
-  flake.level = stage.random.between(0.65f, 1.0f);
+  // The near ones are bigger and brighter, and seem to fall faster.
+  const float near = stage.random.between(0.0f, 1.0f);
+  flake.speed = lerp(2.6f, 4.4f, near);
+  flake.radius = lerp(3.0f, 3.8f, near);
+  flake.level = lerp(0.4f, 1.0f, near);
+  flake.pace = 1.0f;
+  flake.landed = 0.0f;
   flake.sway = stage.random.between(0.0f, 1.0f);
+  flake.swayRate = stage.random.between(0.18f, 0.32f);
   enterStrip(stage, flake, randomWayDown(stage, kTopNodes[stage.random.below(5)]));
+  flake.lastStrip = Node::kNoStrip;
+  flake.position = -flake.radius;
 }
 
 void Snowfall::start(Stage& stage) {
@@ -43,54 +49,81 @@ void Snowfall::start(Stage& stage) {
     release(stage, flake);
     // Spread them over the wall so it is already snowing when the animation appears.
     enterStrip(stage, flake, static_cast<int8_t>(stage.random.below(kStripCount)));
-    flake.position = stage.random.between(0.0f, kPitches);
+    flake.lastStrip = Node::kNoStrip;
+    flake.position = stage.random.between(0.0f, 5.0f);
   }
+}
+
+/// Drift down with gentle lulls, and carry on over the joints without a hitch.
+void Snowfall::fall(Stage& stage, Flake& flake, float dt) {
+  constexpr float kBrakingPitches = 5.0f;
+
+  const bool upright = stage.layout.strips[flake.strip].descent == Direction::Down;
+  flake.pace += ((upright ? 1.0f : 0.75f) - flake.pace) * std::min(1.0f, 2.0f * dt);
+  flake.sway = fract(flake.sway + dt * flake.swayRate);
+  const float braking = smooth(0.15f + (flake.settleAt - flake.position) / kBrakingPitches);
+  flake.position += flake.speed * flake.pace * (1.0f + 0.4f * sinTurns(flake.sway)) * braking * dt;
+
+  if (flake.nextStrip == Node::kNoStrip) {
+    if (flake.position >= kPitches + flake.radius) release(stage, flake);  // out of sight below the wall
+  } else if (flake.position >= kPitches) {
+    flake.position -= kPitches;
+    enterStrip(stage, flake, flake.nextStrip);
+  }
+}
+
+/// Melt into the snow on the strip: the patch grows as the flake fades.
+void Snowfall::settle(const Strip& strip, Flake& flake, float dt) {
+  constexpr float kLandingSeconds = 1.4f;
+  constexpr float kPatchRadius = 4.0f;  // pitches
+
+  const float before = smooth(flake.landed);
+  flake.landed = std::min(1.0f, flake.landed + dt / kLandingSeconds);
+  const float added = 0.6f * (smooth(flake.landed) - before);
+  for (int i = 0; i < kLedsPerStrip; i++) {
+    const float away = std::fabs(static_cast<float>(i + 1) - flake.settleAt) * (1.0f / kPatchRadius);
+    float& level = settled_[strip.ledFromTop(i)];
+    level = std::min(1.0f, level + added * smooth(1.0f - away));
+  }
+}
+
+void Snowfall::draw(const Layout& layout, Frame& frame, const Flake& flake) {
+  const float perPitch = 1.0f / flake.radius;
+  const float light = flake.level * (1.0f - smooth(flake.landed));
+  const auto drawOn = [&](int8_t stripIndex, float position) {
+    if (stripIndex == Node::kNoStrip) return;
+    const int first = std::max(0, static_cast<int>(position - flake.radius));
+    const int last = std::min(kLedsPerStrip - 1, static_cast<int>(position + flake.radius));
+    for (int i = first; i <= last; i++) {
+      const float away = std::fabs(static_cast<float>(i + 1) - position) * perPitch;
+      Color& pixel = frame[layout.strips[stripIndex].ledFromTop(i)];
+      pixel = mixLight(pixel, palette::kWhite, light * smooth(1.0f - away));
+    }
+  };
+  drawOn(flake.strip, flake.position);
+  if (flake.position < flake.radius) drawOn(flake.lastStrip, flake.position + kPitches);
+  if (flake.position > kPitches - flake.radius) drawOn(flake.nextStrip, flake.position - kPitches);
 }
 
 void Snowfall::render(Stage& stage, Frame& frame, float dt) {
   constexpr float kMeltHalfLife = 14.0f;
-  constexpr float kFlakeSize = 1.5f;  // pitches
 
   shimmer_ = fract(shimmer_ + dt / 6.0f);
   const float melt = std::exp2(-dt / kMeltHalfLife);
   for (float& level : settled_) level *= melt;
+
+  for (Flake& flake : flakes_) {
+    fall(stage, flake, dt);
+    if (flake.position >= flake.settleAt - 0.3f) settle(stage.layout.strips[flake.strip], flake, dt);
+    if (flake.landed >= 1.0f) release(stage, flake);
+  }
 
   for (int i = 0; i < kLedCount; i++) {
     const Led& led = stage.layout.leds[i];
     const float glow = 0.85f + 0.15f * sinTurns(shimmer_ + led.position.x * 0.2f + led.position.y * 0.1f);
     frame[i] = mix(kNight * glow, kSnow * 0.8f, settled_[i]);
   }
-
-  for (Flake& flake : flakes_) {
-    flake.sway = fract(flake.sway + dt * 0.5f);
-    flake.position += flake.speed * (1.0f + 0.5f * sinTurns(flake.sway)) * dt;
-    const Strip& strip = stage.layout.strips[flake.strip];
-
-    if (flake.position >= flake.settleAt) {
-      for (int i = 0; i < kLedsPerStrip; i++) {
-        const float away = std::fabs(static_cast<float>(i + 1) - flake.settleAt) / 3.0f;
-        float& level = settled_[strip.ledFromTop(i)];
-        level = std::min(1.0f, level + 0.6f * clamp01(1.0f - away));
-      }
-      release(stage, flake);
-      continue;
-    }
-    if (flake.position >= kPitches) {
-      const int8_t next = randomWayDown(stage, strip.bottomNode);
-      if (next == Node::kNoStrip) {
-        release(stage, flake);
-      } else {
-        enterStrip(stage, flake, next);
-      }
-      continue;
-    }
-    for (int i = 0; i < kLedsPerStrip; i++) {
-      const float shape = clamp01(1.0f - std::fabs(static_cast<float>(i + 1) - flake.position) / kFlakeSize);
-      if (shape <= 0.0f) continue;
-      Color& pixel = frame[strip.ledFromTop(i)];
-      pixel = brighter(pixel, mix(pixel, palette::kWhite, shape * flake.level));
-    }
-  }
+  for (const Flake& flake : flakes_) draw(stage.layout, frame, flake);
 }
 
 // ---------------------------------------------------------------- Christmas Tree
