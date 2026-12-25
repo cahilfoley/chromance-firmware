@@ -20,10 +20,15 @@ class CubeZip : public Animation {
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
 
+  /// The corner node of the cube being drawn, or about to be.
+  int target() const { return to_.corner; }
+
  private:
   static constexpr int kLongestPath = 8;
+  static constexpr int kRemembered = 4;
 
   Color nextColor();
+  int pickCorner(Stage& stage);
   /// Pick the next cube, and the way there along the strips.
   void aim(Stage& stage);
   /// How far the light has come, in strips, since the cube began to collapse.
@@ -34,6 +39,8 @@ class CubeZip : public Animation {
   CubeShape to_;
   std::array<CubeShape::Edge, kLongestPath> path_{};  ///< Strips from one cube's middle to the other's.
   int pathLength_ = 0;
+  std::array<int8_t, kRemembered> recent_{};  ///< Corners of the latest cubes, which have to wait their turn.
+  int visits_ = 0;
   DistanceField toTarget_;
   Color fromColor_;
   Color toColor_;

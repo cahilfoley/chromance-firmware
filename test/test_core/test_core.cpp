@@ -8,8 +8,10 @@
 #include <cstdlib>
 #include <memory>
 #include <set>
+#include <vector>
 
 #include "chromance/animations/clock.h"
+#include "chromance/animations/cube_zip.h"
 #include "chromance/animations/snake.h"
 #include "chromance/apa102.h"
 #include "chromance/daylight.h"
@@ -450,6 +452,29 @@ void test_solid_cubes_cover_the_wall() {
   }
 }
 
+void test_cube_zip_visits_every_cube_evenly() {
+  const Layout layout;
+  Random random(11);
+  Stage stage{layout, random};
+  CubeZip zip(kRainbowZip);
+  Frame frame;
+  zip.start(stage);
+  std::vector<int> visits{zip.target()};
+  while (visits.size() < 1000) {
+    zip.render(stage, frame, 0.02f);
+    if (zip.target() != visits.back()) visits.push_back(zip.target());
+  }
+  std::array<int, kNodeCount> count{};
+  for (size_t i = 0; i < visits.size(); i++) {
+    count[visits[i]]++;
+    for (size_t back = 1; back <= std::min<size_t>(i, 3); back++) TEST_ASSERT_TRUE(visits[i] != visits[i - back]);
+  }
+  for (int c = 0; c < layout.cubeCornerCount; c++) {
+    TEST_ASSERT_GREATER_THAN(70, count[layout.cubeCorners[c]]);  // an equal share would be 125
+    TEST_ASSERT_LESS_THAN(190, count[layout.cubeCorners[c]]);
+  }
+}
+
 void test_animations_are_found_by_exact_name() {
   for (int i = 0; i < kAnimationCount; i++) {
     TEST_ASSERT_EQUAL(i, static_cast<int>(findAnimation(kAnimationNames[i], std::strlen(kAnimationNames[i]))));
@@ -635,6 +660,7 @@ int main() {
   RUN_TEST(test_seasons_start_and_end_on_the_right_days);
   RUN_TEST(test_season_picks_the_playlist);
   RUN_TEST(test_solid_cubes_cover_the_wall);
+  RUN_TEST(test_cube_zip_visits_every_cube_evenly);
   RUN_TEST(test_button_reaches_everything_but_the_test_pattern);
   RUN_TEST(test_daylight_has_no_jumps);
   RUN_TEST(test_depth_is_consistent);

@@ -50,6 +50,8 @@ void CubeZip::start(Stage& stage) {
   hue_ = stage.random.between(0.0f, 1.0f);
   to_ = cubeAt(stage.layout, stage.layout.cubeCorners[stage.random.below(stage.layout.cubeCornerCount)]);
   from_ = to_;
+  recent_[0] = static_cast<int8_t>(to_.corner);
+  visits_ = 1;
   toColor_ = fromColor_ = nextColor();
   pathLength_ = 0;
   clock_ = kSpeedUpSeconds;  // the first cube has nowhere to come from, so it just draws itself
@@ -70,19 +72,34 @@ float CubeZip::travelled() const {
   return speedingUp + slowingDown * (1.0f - std::exp2(-1.442695f * (topSpeed / slowingDown) * (clock_ - kSpeedUpSeconds)));
 }
 
+int CubeZip::pickCorner(Stage& stage) {
+  // Long trips look best, but only a few cubes are far apart. Insisting on them would mean going back and forth between
+  // the top corners, so they are only more likely, and the latest cubes are left out.
+  constexpr int kLongTripWeight = 3;
+  DistanceField fromHere;
+  fromHere.measure(stage.layout, from_.corner);
+  int choice = from_.corner;
+  int total = 0;
+  for (int c = 0; c < stage.layout.cubeCornerCount; c++) {
+    const int corner = stage.layout.cubeCorners[c];
+    const auto end = recent_.begin() + std::min(visits_, kRemembered);
+    if (std::find(recent_.begin(), end, corner) != end) continue;
+    const int weight = fromHere.node(corner) > 2.5f ? kLongTripWeight : 1;
+    total += weight;
+    if (stage.random.below(total) < weight) choice = corner;
+  }
+  recent_[visits_++ % kRemembered] = static_cast<int8_t>(choice);
+  return choice;
+}
+
 void CubeZip::aim(Stage& stage) {
   const Layout& layout = stage.layout;
   from_ = to_;
   fromColor_ = toColor_;
   toColor_ = nextColor();
 
-  // Two strips is hardly a zip, so try for something further away.
-  int corner = from_.corner;
-  for (int tries = 0; tries < 20; tries++) {
-    corner = layout.cubeCorners[stage.random.below(layout.cubeCornerCount)];
-    toTarget_.measure(layout, corner);
-    if (toTarget_.node(from_.corner) > 2.5f) break;
-  }
+  const int corner = pickCorner(stage);
+  toTarget_.measure(layout, corner);
   to_ = cubeAt(layout, corner);
 
   pathLength_ = 0;
