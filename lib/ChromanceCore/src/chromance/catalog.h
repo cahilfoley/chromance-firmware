@@ -73,6 +73,9 @@ enum class AnimationId : uint8_t {
   SpiderWeb,
   PumpkinHead,
   Kangaroo,
+  CubeZipRelay,
+  CubeZipComet,
+  CubeZipWhip,
   LayoutTest,
   Count,
 };
@@ -87,7 +90,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
-    "Layout Test",
+    "Cube Zip Relay", "Cube Zip Comet",   "Cube Zip Whip",     "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -124,7 +127,7 @@ constexpr AnimationId kHalloweenPlaylist[] = {
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
 constexpr AnimationId kCandidates[] = {
-    AnimationId::CubeSwing,
+    AnimationId::CubeZipRelay, AnimationId::CubeZipComet, AnimationId::CubeZipWhip, AnimationId::CubeSwing,
 };
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so

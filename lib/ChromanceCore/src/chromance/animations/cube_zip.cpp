@@ -9,15 +9,8 @@ namespace chromance {
 namespace {
 
 constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
-// Three moves, each of which starts and ends gently: the cube collapses, the spark zips, the next cube opens.
-constexpr float kCollapseSeconds = 0.7f;
-constexpr float kZipSeconds = 0.35f;
-constexpr float kZipSecondsPerStrip = 0.1f;
-constexpr float kOpenSeconds = 0.85f;
-constexpr float kRestSeconds = 0.35f;
 constexpr float kSoftness = 0.25f;                  // strips
 constexpr float kFullReach = 2.0f + kSoftness;  // the far corners of a cube are two strips from its middle
-constexpr float kEmber = 0.42f;                 // what is left of a cube between two moves
 
 void brighten(Color& pixel, const Color& c) {
   pixel = {std::max(pixel.r, c.r), std::max(pixel.g, c.g), std::max(pixel.b, c.b)};
@@ -41,8 +34,40 @@ void drawCube(const Layout& layout, Frame& frame, const CubeShape& cube, float r
 
 }  // namespace
 
-const CubeZip::Config kRainbowZip = {nullptr, 0};
-const CubeZip::Config kChristmasZip = {palette::kChristmasCubes, static_cast<int>(std::size(palette::kChristmasCubes))};
+namespace {
+
+float steady(float t) { return clamp01(t); }
+float gentle(float t) { return smooth(t); }
+float speedUp(float t) {
+  t = clamp01(t);
+  return t * t;
+}
+float slowDown(float t) {
+  const float left = 1.0f - clamp01(t);
+  return 1.0f - left * left * left;
+}
+float slowDownHard(float t) {
+  const float left = 1.0f - clamp01(t);
+  return 1.0f - left * left * left * left;
+}
+
+/// One movement: the spark leaves as fast as the cube collapses, and the next cube opens as fast as the spark arrives.
+constexpr CubeZip::Motion kFlow = {0.5f, speedUp, 0.08f, 0.0f, 0.105f, steady, 0.16f, 0.0f, 0.95f, slowDownHard, 0.15f};
+/// Three moves that each start and end gently, but the next one is off before the last one has finished.
+constexpr CubeZip::Motion kRelay = {0.6f, gentle, 0.2f, 0.3f, 0.09f, gentle, 0.16f, 0.2f, 0.85f, slowDown, 0.25f};
+/// The spark leaves while most of the cube is still there, and trails a long tail that pours into the next one.
+constexpr CubeZip::Motion kComet = {0.75f, gentle, 0.5f, 0.55f, 0.09f, gentle, 0.38f, 0.45f, 1.0f, slowDown, 0.15f};
+/// The cube snaps shut and flings the spark out. It slows down hard, and the next cube opens around it as it creeps in.
+constexpr CubeZip::Motion kWhip = {0.42f, speedUp, 0.06f, 0.4f, 0.15f, slowDown, 0.24f, 0.45f, 0.95f, slowDown, 0.2f};
+
+}  // namespace
+
+const CubeZip::Config kRainbowZip = {nullptr, 0, kFlow};
+const CubeZip::Config kChristmasZip = {
+    palette::kChristmasCubes, static_cast<int>(std::size(palette::kChristmasCubes)), kFlow};
+const CubeZip::Config kRelayZip = {nullptr, 0, kRelay};
+const CubeZip::Config kCometZip = {nullptr, 0, kComet};
+const CubeZip::Config kWhipZip = {nullptr, 0, kWhip};
 
 Color CubeZip::nextColor() {
   if (config_.colorCount > 0) return config_.colors[colorIndex_++ % config_.colorCount];
@@ -58,16 +83,18 @@ void CubeZip::start(Stage& stage) {
   visits_ = 1;
   toColor_ = fromColor_ = nextColor();
   pathLength_ = 0;
-  clock_ = kCollapseSeconds + zipSeconds();  // the first cube has nowhere to come from, so it just draws itself
+  clock_ = openStart();  // the first cube has nowhere to come from, so it just draws itself
 }
 
 float CubeZip::zipSeconds() const {
-  return pathLength_ == 0 ? 0.0f : kZipSeconds + kZipSecondsPerStrip * static_cast<float>(pathLength_);
+  return config_.motion.zipSeconds + config_.motion.zipSecondsPerStrip * static_cast<float>(pathLength_);
 }
+
+float CubeZip::openStart() const { return zipStart() + zipSeconds() - config_.motion.openLead; }
 
 float CubeZip::headAt(float clock) const {
   if (pathLength_ == 0) return 0.0f;
-  return static_cast<float>(pathLength_) * smoother((clock - kCollapseSeconds) / zipSeconds());
+  return static_cast<float>(pathLength_) * config_.motion.zip((clock - zipStart()) / zipSeconds());
 }
 
 int CubeZip::pickCorner(Stage& stage) {
@@ -117,7 +144,8 @@ void CubeZip::aim(Stage& stage) {
 
 void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   clock_ += dt;
-  if (clock_ > kCollapseSeconds + zipSeconds() + kOpenSeconds + kRestSeconds) {
+  const Motion& motion = config_.motion;
+  if (clock_ > openStart() + motion.openSeconds + motion.restSeconds) {
     aim(stage);
     clock_ = 0.0f;
   }
@@ -126,21 +154,14 @@ void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   const float path = static_cast<float>(pathLength_);
   const float head = headAt(clock_);
 
-  // The old cube winds up slowly and snaps shut to an ember, which goes out as the spark leaves.
-  const float collapse = clamp01(clock_ / kCollapseSeconds);
-  const float closed = smoother(collapse * (0.5f + 0.5f * collapse));
-  const float remains = lerp(kFullReach, kEmber, closed) * (1.0f - smooth(head / 0.8f));
+  const float remains = kFullReach * (1.0f - motion.collapse(clock_ / motion.collapseSeconds));
   if (pathLength_ > 0 && remains > 0.0f) drawCube(stage.layout, frame, from_, remains, fromColor_);
 
-  // The new one starts as an ember when the spark gets there, opens quickly and takes its time over the last bit.
-  const float open = clamp01((clock_ - kCollapseSeconds - zipSeconds()) / kOpenSeconds);
-  const float opened = smoother(open * (1.5f - 0.5f * open));
-  const float arrived = smooth(1.0f - (path - head) / 0.8f);
-  if (arrived > 0.0f) drawCube(stage.layout, frame, to_, arrived * lerp(kEmber, kFullReach, opened), toColor_);
+  const float reach = kFullReach * motion.open((clock_ - openStart()) / motion.openSeconds);
+  if (reach > 0.0f) drawCube(stage.layout, frame, to_, reach, toColor_);
 
   // The spark's tail is where it was a moment ago, so it stretches with speed and closes up when the spark stops.
-  constexpr float kTailSeconds = 0.16f;
-  const float tail = head - headAt(clock_ - kTailSeconds);
+  const float tail = head - headAt(clock_ - motion.tailSeconds);
   if (tail < 0.02f) return;
   const Color color = mix(fromColor_, toColor_, head / path);
   const float strength = clamp01(tail / 0.4f);

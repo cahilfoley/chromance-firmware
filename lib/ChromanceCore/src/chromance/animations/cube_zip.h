@@ -9,10 +9,27 @@ namespace chromance {
 /// A cube collapses into its middle, zips along the strips as a spark, and draws itself again somewhere else.
 class CubeZip : public Animation {
  public:
-  /// Colours to take turns with. None means the whole rainbow.
+  using Ease = float (*)(float);
+
+  /// How the three moves follow each other. The leads are how long before the end of one move the next one starts.
+  struct Motion {
+    float collapseSeconds;
+    Ease collapse;
+    float zipLead;
+    float zipSeconds;
+    float zipSecondsPerStrip;
+    Ease zip;
+    float tailSeconds;  ///< The spark's tail reaches back to where it was this long ago.
+    float openLead;
+    float openSeconds;
+    Ease open;
+    float restSeconds;
+  };
+
   struct Config {
-    const Color* colors;
+    const Color* colors;  ///< To take turns with. None means the whole rainbow.
     int colorCount;
+    const Motion& motion;
   };
 
   explicit CubeZip(const Config& config) : config_(config) {}
@@ -31,7 +48,9 @@ class CubeZip : public Animation {
   int pickCorner(Stage& stage);
   /// Pick the next cube, and the way there along the strips.
   void aim(Stage& stage);
+  float zipStart() const { return config_.motion.collapseSeconds - config_.motion.zipLead; }
   float zipSeconds() const;
+  float openStart() const;
   /// How far along the path the spark is, in strips.
   float headAt(float clock) const;
 
@@ -52,5 +71,9 @@ class CubeZip : public Animation {
 
 extern const CubeZip::Config kRainbowZip;
 extern const CubeZip::Config kChristmasZip;
+// Other ways to move, to choose from.
+extern const CubeZip::Config kRelayZip;
+extern const CubeZip::Config kCometZip;
+extern const CubeZip::Config kWhipZip;
 
 }  // namespace chromance

@@ -96,6 +96,12 @@ Animation& Catalog::load(AnimationId id) {
         return make<PumpkinHead>();
       case AnimationId::Kangaroo:
         return make<Kangaroo>();
+      case AnimationId::CubeZipRelay:
+        return make<CubeZip>(kRelayZip);
+      case AnimationId::CubeZipComet:
+        return make<CubeZip>(kCometZip);
+      case AnimationId::CubeZipWhip:
+        return make<CubeZip>(kWhipZip);
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:
