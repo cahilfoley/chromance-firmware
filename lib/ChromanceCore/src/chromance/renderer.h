@@ -37,6 +37,7 @@ class Renderer {
   Catalog catalog_;
   Frame frame_;
   Scene current_;
+  int visit_ = 0;  ///< Counts how many animations have been shown.
   bool started_ = false;
   float fade_ = 0.0f;  ///< 0 = black, 1 = fully visible.
   float brightness_ = 0.0f;  ///< 0 to 255, following Scene::brightness smoothly.

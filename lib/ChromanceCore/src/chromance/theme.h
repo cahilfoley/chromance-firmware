@@ -34,6 +34,7 @@ constexpr Color kStars[] = {kFixedColors ? Color::rgb(255, 0, 255) : kWhite};
 constexpr Color kChristmas[] = {kRed, kGreen, kWhite, kGold};
 /// White drives three channels at once, so it is toned down to match the other two.
 constexpr Color kCandyCane[] = {Color(0.88f, 0.84f, 0.77f), kGreen, kRed};
+constexpr Color kAustralia[] = {Color(1.0f, 0.74f, 0.0f), Color(0.0f, 0.85f, 0.2f)};
 
 }  // namespace palette
 

@@ -34,11 +34,7 @@ void paintSpan(Frame& frame, const Strip& strip, int node, float from, float to,
 }
 
 void paintSoftSpan(Frame& frame, const Strip& strip, int node, SoftFront from, SoftFront to, const Color& color) {
-  // The square root cancels the squaring in Renderer, so the light itself rises along the smooth curve.
-  const auto filled = [](const SoftFront& front, float led) {
-    const float t = clamp01((front.position - led) / front.softness);
-    return t * std::sqrt(3.0f - 2.0f * t);
-  };
+  const auto filled = [](const SoftFront& front, float led) { return glide((front.position - led) / front.softness); };
   const int first = std::max(1, static_cast<int>(from.position - from.softness));
   const int last = std::min(kLedsPerStrip, static_cast<int>(to.position));
   for (int k = first; k <= last; k++) {

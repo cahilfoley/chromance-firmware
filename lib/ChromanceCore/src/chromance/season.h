@@ -1,0 +1,17 @@
+#pragma once
+
+#include <cstdint>
+
+namespace chromance {
+
+/// Times of year that have an automatic cycle of their own.
+enum class Season : uint8_t { Everyday, Christmas, AustraliaDay };
+
+/// The season on a date. `month` is 1 to 12.
+constexpr Season seasonOn(int month, int day) {
+  if (month == 12) return Season::Christmas;
+  if (month == 1 && day >= 24 && day <= 28) return Season::AustraliaDay;  // the 26th, and two days either side
+  return Season::Everyday;
+}
+
+}  // namespace chromance

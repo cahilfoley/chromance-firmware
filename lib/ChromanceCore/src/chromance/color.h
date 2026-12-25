@@ -53,6 +53,8 @@ constexpr Color mix(const Color& a, const Color& b, float t) {
 /// Like mix(), but even in light instead of in Color's perceptual scale. Use it where an edge moves over the LEDs: halfway
 /// is then half the light, so the edge glides. With mix() each LED would seem to start late and then rush.
 inline Color mixLight(const Color& a, const Color& b, float t) {
+  if (t <= 0.0f) return a;
+  if (t >= 1.0f) return b;
   return {std::sqrt(lerp(a.r * a.r, b.r * b.r, t)), std::sqrt(lerp(a.g * a.g, b.g * b.g, t)),
           std::sqrt(lerp(a.b * a.b, b.b * b.b, t))};
 }

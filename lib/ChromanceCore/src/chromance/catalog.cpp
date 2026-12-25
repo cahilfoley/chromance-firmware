@@ -13,60 +13,82 @@ AnimationId findAnimation(const char* name, size_t length) {
   return AnimationId::Count;
 }
 
-Animation& Catalog::get(AnimationId id) {
-  switch (id) {
-    case AnimationId::RandomPulses:
-      return randomPulses_;
-    case AnimationId::CubePulses:
-      return cubePulses_;
-    case AnimationId::RainbowWave:
-      return rainbowWave_;
-    case AnimationId::StarburstPulses:
-      return starburstPulses_;
-    case AnimationId::FlatRainbow:
-      return flatRainbow_;
-    case AnimationId::StarTwinkle:
-      return starTwinkle_;
-    case AnimationId::ReadingMode:
-      return readingMode_;
-    case AnimationId::ChristmasSparkle:
-      return christmasSparkle_;
-    case AnimationId::CandyCanePulses:
-      return candyCanePulses_;
-    case AnimationId::FestiveWave:
-      return festiveWave_;
-    case AnimationId::SolidCubes:
-      return solidCubes_;
-    case AnimationId::Shockwave:
-      return shockwave_;
-    case AnimationId::CubeHop:
-      return cubeHop_;
-    case AnimationId::Rain:
-      return rain_;
-    case AnimationId::Lightning:
-      return lightning_;
-    case AnimationId::Snake:
-      return snake_;
-    case AnimationId::Circuit:
-      return circuit_;
-    case AnimationId::Clock:
-      return clock_;
-    case AnimationId::Snowfall:
-      return snowfall_;
-    case AnimationId::ChristmasTree:
-      return christmasTree_;
-    case AnimationId::FairyLights:
-      return fairyLights_;
-    case AnimationId::Snowflake:
-      return snowflake_;
-    case AnimationId::CandyStripes:
-      return candyStripes_;
-    case AnimationId::LayoutTest:
-      return layoutTest_;
-    case AnimationId::Count:
-      break;
-  }
-  return starTwinkle_;
+Animation& Catalog::load(AnimationId id) {
+  const auto create = [this, id]() -> Animation& {
+    switch (id) {
+      case AnimationId::RandomPulses:
+        return make<WanderingPulses>(kRandomPulses);
+      case AnimationId::CubePulses:
+        return make<CubePulses>();
+      case AnimationId::RainbowWave:
+        return make<RainbowWave>();
+      case AnimationId::StarburstPulses:
+        return make<StarburstPulses>();
+      case AnimationId::FlatRainbow:
+        return make<FlatRainbow>();
+      case AnimationId::StarTwinkle:
+        return make<Twinkle>(kStarTwinkle);
+      case AnimationId::ReadingMode:
+        return make<ReadingMode>();
+      case AnimationId::ChristmasSparkle:
+        return make<Twinkle>(kChristmasSparkle);
+      case AnimationId::CandyCanePulses:
+        return make<WanderingPulses>(kCandyCanePulses);
+      case AnimationId::FestiveWave:
+        return make<FestiveWave>();
+      case AnimationId::SolidCubes:
+        return make<SolidCubes>();
+      case AnimationId::Shockwave:
+        return make<Shockwave>();
+      case AnimationId::CubeHop:
+        return make<CubeHop>();
+      case AnimationId::Rain:
+        return make<Rain>();
+      case AnimationId::Lightning:
+        return make<Lightning>();
+      case AnimationId::Snake:
+        return make<Snake>();
+      case AnimationId::Circuit:
+        return make<Circuit>();
+      case AnimationId::Clock:
+        return make<Clock>();
+      case AnimationId::Snowfall:
+        return make<Snowfall>();
+      case AnimationId::ChristmasTree:
+        return make<ChristmasTree>();
+      case AnimationId::FairyLights:
+        return make<FairyLights>();
+      case AnimationId::Snowflake:
+        return make<Snowflake>();
+      case AnimationId::CandyStripes:
+        return make<CandyStripes>();
+      case AnimationId::CubeZip:
+        return make<CubeZip>();
+      case AnimationId::CubeStack:
+        return make<CubeStack>();
+      case AnimationId::CubeDisco:
+        return make<CubeDisco>();
+      case AnimationId::CubeSpin:
+        return make<CubeSpin>();
+      case AnimationId::GreenAndGold:
+        return make<WanderingPulses>(kGreenAndGold);
+      case AnimationId::GoldenWattle:
+        return make<GoldenWattle>();
+      case AnimationId::UnionJack:
+        return make<UnionJack>();
+      case AnimationId::AustralianFlag:
+        return make<AustralianFlag>();
+      case AnimationId::AussieFireworks:
+        return make<AussieFireworks>();
+      case AnimationId::LayoutTest:
+        return make<LayoutTest>();
+      case AnimationId::Count:
+        break;
+    }
+    return make<Twinkle>(kStarTwinkle);
+  };
+  current_ = &create();
+  return *current_;
 }
 
 }  // namespace chromance

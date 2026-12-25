@@ -175,7 +175,8 @@ export class Renderer {
     wall: Wall,
   ) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
-    if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
+    // Either one allows drawing into half-float textures. iPhones may only have the second.
+    if (!gl || !(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'))) {
       throw new Error('This simulator needs a browser with WebGL 2 and floating point textures')
     }
     this.gl = gl
@@ -188,10 +189,13 @@ export class Renderer {
 
     const width = Math.round(size[0] * PIXELS_PER_STRIP)
     const height = Math.round(size[1] * PIXELS_PER_STRIP)
-    const resolution = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
+    // No more detail than the screen can show, whichever way up it is held. On a phone that saves a lot of work.
+    const density = window.devicePixelRatio || 1
+    const shown = (Math.max(window.innerWidth, window.innerHeight * (width / height)) * density) / width
+    const resolution = Math.min(2, Math.max(1, density), Math.max(0.75, shown))
     canvas.width = Math.round(width * resolution)
     canvas.height = Math.round(height * resolution)
-    canvas.style.aspectRatio = `${width} / ${height}`
+    document.documentElement.style.setProperty('--ratio', String(width / height))
 
     this.led = this.link(LED_VERTEX, LED_FRAGMENT, ['scale', 'brightness', 'reach', 'glow'])
     this.wall = this.link(WALL_VERTEX, WALL_FRAGMENT, ['spotMap', 'glowMap', 'paintMap', 'room'])

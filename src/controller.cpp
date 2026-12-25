@@ -19,7 +19,6 @@ namespace {
 using chromance::Show;
 
 constexpr unsigned long kClockCheckMillis = 10000;
-constexpr int kDecember = 11;  // tm_mon counts from 0
 
 bool wokenByButton() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0; }
 
@@ -45,7 +44,7 @@ void followClock(Show& show, Connectivity& connectivity, const HomeAssistant& ho
   if (!clock_time::read(now)) return;
 
   const int minute = now.tm_hour * 60 + now.tm_min;
-  show.setFestive(now.tm_mon == kDecember, millis());
+  show.setSeason(chromance::seasonOn(now.tm_mon + 1, now.tm_mday), millis());  // tm_mon counts from 0
 
   // With Home Assistant in charge, only replace the cautious night-time brightness used at startup.
   if (!config::kHomeAssistantEnabled || (!appliedOnce && !homeAssistant.hasSetBrightness())) {

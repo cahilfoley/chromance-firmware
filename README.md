@@ -42,6 +42,10 @@ green in the centre. If red is on the right, set `kMirrored` to `true` in `layou
 | `simulator` | Web page that runs `ChromanceCore` as WebAssembly. |
 | `test` | Tests for `ChromanceCore`. They run on your computer. |
 
+The automatic cycle follows the calendar (`season.h`): Christmas animations in December, Australia Day ones from 24 to 28
+January, and the everyday ones otherwise. Animations listed in `kCandidates` in `catalog.h` are on trial, and only appear
+when chosen.
+
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`).
 

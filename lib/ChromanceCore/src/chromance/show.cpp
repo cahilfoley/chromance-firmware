@@ -20,9 +20,9 @@ void Show::chooseNext(uint32_t nowMillis) {
   show(id == AnimationId::LayoutTest ? AnimationId::RandomPulses : id, nowMillis);
 }
 
-void Show::setFestive(bool festive, uint32_t nowMillis) {
-  if (festive == festive_) return;
-  festive_ = festive;
+void Show::setSeason(Season season, uint32_t nowMillis) {
+  if (season == season_) return;
+  season_ = season;
   playlistIndex_ = 0;
   if (autoCycle_) showFromPlaylist(nowMillis);
 }
@@ -41,9 +41,18 @@ void Show::show(AnimationId id, uint32_t nowMillis) {
 }
 
 void Show::showFromPlaylist(uint32_t nowMillis) {
-  const int length = static_cast<int>(festive_ ? std::size(kFestivePlaylist) : std::size(kEverydayPlaylist));
-  playlistIndex_ %= length;
-  show(festive_ ? kFestivePlaylist[playlistIndex_] : kEverydayPlaylist[playlistIndex_], nowMillis);
+  const auto showNext = [&](const auto& playlist) {
+    playlistIndex_ %= static_cast<int>(std::size(playlist));
+    show(playlist[playlistIndex_], nowMillis);
+  };
+  switch (season_) {
+    case Season::Everyday:
+      return showNext(kEverydayPlaylist);
+    case Season::Christmas:
+      return showNext(kChristmasPlaylist);
+    case Season::AustraliaDay:
+      return showNext(kAustraliaPlaylist);
+  }
 }
 
 }  // namespace chromance

@@ -28,8 +28,8 @@ constexpr float kRainbowLevel = 200.0f / 255.0f;
 
 }  // namespace
 
-void RainbowWave::start(Stage&) {
-  style_ = (style_ + 1) % static_cast<int>(std::size(kStyles));
+void RainbowWave::start(Stage& stage) {
+  style_ = stage.visit % static_cast<int>(std::size(kStyles));
   phase_ = 0.0f;
 }
 

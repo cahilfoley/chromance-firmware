@@ -5,7 +5,7 @@ interface Exports {
   stripCount(): number
   animationCount(): number
   animationNamePointer(index: number): number
-  isFestive(index: number): number
+  animationGroup(index: number): number
   ledX(led: number): number
   ledY(led: number): number
   stripEnd(strip: number, component: number): number
@@ -21,12 +21,16 @@ export interface Point {
   y: number
 }
 
+/** In the order the WASM module numbers them. */
+const GROUPS = ['everyday', 'christmas', 'australia', 'trial'] as const
+export type Group = (typeof GROUPS)[number]
+
 export interface AnimationInfo {
   index: number
   name: string
   /** Stable identifier for URLs, such as "rainbowWave". */
   key: string
-  festive: boolean
+  group: Group
 }
 
 function toKey(name: string): string {
@@ -53,7 +57,7 @@ export class Wall {
     }))
     this.animations = Array.from({ length: wasm.animationCount() }, (_, index) => {
       const name = this.readString(wasm.animationNamePointer(index))
-      return { index, name, key: toKey(name), festive: wasm.isFestive(index) !== 0 }
+      return { index, name, key: toKey(name), group: GROUPS[wasm.animationGroup(index)] }
     })
   }
 

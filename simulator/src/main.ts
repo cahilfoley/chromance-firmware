@@ -1,6 +1,6 @@
 import wasmUrl from './generated/chromance.wasm?url'
 import { Renderer } from './renderer'
-import { Wall, type AnimationInfo } from './wall'
+import { Wall, type AnimationInfo, type Group } from './wall'
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -8,78 +8,140 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T
 }
 
-const wall = await Wall.load(await (await fetch(wasmUrl)).arrayBuffer())
-const renderer = new Renderer(element<HTMLCanvasElement>('canvas'), wall)
-element('ledCount').textContent = String(wall.leds.length)
+/** The groups in the order they are listed. */
+const GROUPS: [Group, string][] = [
+  ['trial', 'New cubes to choose from'],
+  ['australia', 'Australia Day'],
+  ['christmas', 'Christmas'],
+  ['everyday', 'Everyday'],
+]
 
-// Animation buttons, holiday ones first. The keys 1-9 and 0 pick the first ten.
-const ordered = [...wall.animations].sort((a, b) => Number(b.festive) - Number(a.festive))
-const buttons = new Map<AnimationInfo, HTMLButtonElement>()
-
-ordered.forEach((animation, position) => {
-  const button = document.createElement('button')
-  button.className = 'anim-btn'
-  if (position < 10) {
-    const key = document.createElement('span')
-    key.className = 'btn-key'
-    key.textContent = String((position + 1) % 10)
-    button.append(key)
-  }
-  const label = document.createElement('span')
-  label.className = 'btn-text'
-  label.textContent = animation.name.replace(/^Christmas | (Pulses|Wave|Mode)$/g, '')
-  button.title = animation.name
-  button.append(label)
-  button.addEventListener('click', () => select(animation))
-  element(animation.festive ? 'holidayAnimations' : 'effectAnimations').append(button)
-  buttons.set(animation, button)
-})
-
-function select(animation: AnimationInfo): void {
-  wall.choose(animation)
-  element('animationName').textContent = animation.name
-  for (const [other, button] of buttons) button.classList.toggle('active', other === animation)
-
-  const url = new URL(window.location.href)
-  url.searchParams.set('animation', animation.key)
-  window.history.replaceState({}, '', url)
+/** What to look for in the animations that are new. */
+const NOTES: Record<string, string> = {
+  cubeZip: 'A cube collapses into its middle, zips somewhere else and draws itself again.',
+  cubeStack: 'Cubes fill with colour from the bottom up, light sweeps over them, then they drain.',
+  cubeDisco: 'Every cube has its own colour, and a few swap on each beat.',
+  cubeSpin: 'A beam turns inside every cube.',
+  greenAndGold: 'Green and gold pulses leave together.',
+  goldenWattle: 'Gold blossoms open and fade on green branches.',
+  unionJack: 'The crosses on blue, rippling like cloth.',
+  australianFlag: 'The Jack and the big star on the left, the Southern Cross on the right.',
+  aussieFireworks: 'Green and gold rockets climb the strips and burst.',
+  candyCanePulses: 'White, green and red now leave together.',
 }
 
-document.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || !/^[0-9]$/.test(event.key)) return
-  const animation = ordered[(Number(event.key) + 9) % 10]
-  if (animation) select(animation)
-})
+async function start(): Promise<void> {
+  const wall = await Wall.load(await (await fetch(wasmUrl)).arrayBuffer())
+  const renderer = new Renderer(element<HTMLCanvasElement>('canvas'), wall)
+  element('ledCount').textContent = String(wall.leds.length)
+
+  const ordered: AnimationInfo[] = []
+  const buttons = new Map<AnimationInfo, HTMLButtonElement>()
+  for (const [group, title] of GROUPS) {
+    const heading = document.createElement('h2')
+    heading.textContent = title
+    const grid = document.createElement('div')
+    grid.className = 'buttons'
+    for (const animation of wall.animations.filter((candidate) => candidate.group === group)) {
+      const button = document.createElement('button')
+      button.className = 'animation'
+      button.textContent = animation.name
+      button.addEventListener('click', () => select(animation))
+      grid.append(button)
+      buttons.set(animation, button)
+      ordered.push(animation)
+    }
+    const section = document.createElement('section')
+    section.className = 'group'
+    section.dataset.group = group
+    section.append(heading, grid)
+    element('groups').append(section)
+  }
+
+  let current = ordered[0]
+
+  function select(animation: AnimationInfo): void {
+    current = animation
+    wall.choose(animation)
+    element('animationName').textContent = animation.name
+    element('animationNote').textContent = NOTES[animation.key] ?? ''
+    for (const [other, button] of buttons) {
+      button.classList.toggle('active', other === animation)
+      button.setAttribute('aria-pressed', String(other === animation))
+    }
+    buttons.get(animation)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+
+    const url = new URL(window.location.href)
+    url.searchParams.set('animation', animation.key)
+    window.history.replaceState({}, '', url)
+  }
+
+  function step(by: number): void {
+    select(ordered[(ordered.indexOf(current) + by + ordered.length) % ordered.length])
+  }
+
+  element('previous').addEventListener('click', () => step(-1))
+  element('next').addEventListener('click', () => step(1))
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement) return
+    if (event.key === 'ArrowLeft') step(-1)
+    if (event.key === 'ArrowRight') step(1)
+  })
+  onSwipe(element('canvas'), step)
+
+  slider('brightness', (fraction) => (renderer.brightness = fraction))
+  slider('room', (fraction) => (renderer.room = fraction))
+
+  const requested = new URLSearchParams(window.location.search).get('animation')
+  select(ordered.find((animation) => animation.key === requested) ?? current)
+
+  let lastFrame = performance.now()
+  let framesSince = lastFrame
+  let frames = 0
+
+  function animate(now: number): void {
+    renderer.render(wall.render((now - lastFrame) / 1000))
+    lastFrame = now
+
+    frames++
+    if (now - framesSince > 1000) {
+      element('fps').textContent = `${frames} fps`
+      frames = 0
+      framesSince = now
+    }
+    requestAnimationFrame(animate)
+  }
+  requestAnimationFrame(animate)
+}
+
+/** Swiping left brings on the next one, like turning a page. */
+function onSwipe(target: HTMLElement, step: (by: number) => void): void {
+  let from: { x: number; y: number } | undefined
+  target.addEventListener('pointerdown', (event) => {
+    from = event.isPrimary && event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : undefined
+  })
+  target.addEventListener('pointerup', (event) => {
+    if (!from) return
+    const across = event.clientX - from.x
+    const down = event.clientY - from.y
+    from = undefined
+    if (Math.abs(across) > 40 && Math.abs(across) > 1.5 * Math.abs(down)) step(across < 0 ? 1 : -1)
+  })
+  target.addEventListener('pointercancel', () => (from = undefined))
+}
 
 function slider(id: string, apply: (fraction: number) => void): void {
   const input = element<HTMLInputElement>(id)
   const update = () => {
     apply(Number(input.value) / 100)
-    element(`${id}Value`).textContent = input.value
+    element(`${id}Value`).textContent = `${input.value}%`
   }
   input.addEventListener('input', update)
   update()
 }
-slider('brightness', (fraction) => (renderer.brightness = fraction))
-slider('room', (fraction) => (renderer.room = fraction))
 
-const requested = new URLSearchParams(window.location.search).get('animation')
-select(wall.animations.find((animation) => animation.key === requested) ?? ordered[0])
-
-let lastFrame = performance.now()
-let framesSince = lastFrame
-let frames = 0
-
-function animate(now: number): void {
-  renderer.render(wall.render((now - lastFrame) / 1000))
-  lastFrame = now
-
-  frames++
-  if (now - framesSince > 1000) {
-    element('fps').textContent = `${frames} fps`
-    frames = 0
-    framesSince = now
-  }
-  requestAnimationFrame(animate)
-}
-requestAnimationFrame(animate)
+start().catch((error: unknown) => {
+  element('animationName').textContent = 'The simulator could not start'
+  element('animationNote').textContent = error instanceof Error ? error.message : String(error)
+  throw error
+})

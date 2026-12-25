@@ -13,6 +13,7 @@
 #include "chromance/animations/snake.h"
 #include "chromance/apa102.h"
 #include "chromance/daylight.h"
+#include "chromance/cubes.h"
 #include "chromance/pulses.h"
 #include "chromance/renderer.h"
 #include "chromance/strip_graph.h"
@@ -265,7 +266,8 @@ void test_every_animation_draws() {
 
 void test_moving_edges_are_soft() {
   // No LED may jump by more than a tenth of its full light within one frame. Snowflake's rings used to appear at once.
-  for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes}) {
+  for (const AnimationId id : {AnimationId::Snowflake, AnimationId::CandyStripes, AnimationId::GoldenWattle,
+                               AnimationId::UnionJack, AnimationId::AustralianFlag, AnimationId::CubeStack}) {
     const auto renderer = std::make_unique<Renderer>(42);
     auto last = renderer->pixels();
     int biggest = 0;
@@ -424,6 +426,29 @@ void test_choosing_stops_the_cycle_and_restarts() {
   TEST_ASSERT_TRUE(show.scene().revision != revision);
 }
 
+void test_solid_cubes_cover_the_wall() {
+  const Layout layout;
+  const SolidCubeWall wall(layout);
+  std::array<int, SolidCubeWall::kCubeCount> inner{};
+  std::array<int, SolidCubeWall::kCubeCount> outline{};
+  int shared = 0;
+  for (const auto& sides : wall.sides) {
+    TEST_ASSERT_TRUE(sides[0].cube != SolidCubeWall::kNoCube);
+    shared += sides[1].cube != SolidCubeWall::kNoCube;
+    for (const auto& side : sides) {
+      if (side.cube == SolidCubeWall::kNoCube) continue;
+      (side.inner ? inner : outline)[side.cube]++;
+      TEST_ASSERT_FLOAT_WITHIN(1e-4f, side.inner ? 0.0f : 1.0f / 6.0f, std::fabs(side.bearingChange));
+    }
+  }
+  TEST_ASSERT_EQUAL(7, shared);
+  TEST_ASSERT_EQUAL(2, outline[0]);  // the unfinished one at the bottom
+  for (int c = 1; c < SolidCubeWall::kCubeCount; c++) {
+    TEST_ASSERT_EQUAL(3, inner[c]);
+    TEST_ASSERT_EQUAL(6, outline[c]);
+  }
+}
+
 void test_animations_are_found_by_exact_name() {
   for (int i = 0; i < kAnimationCount; i++) {
     TEST_ASSERT_EQUAL(i, static_cast<int>(findAnimation(kAnimationNames[i], std::strlen(kAnimationNames[i]))));
@@ -433,19 +458,36 @@ void test_animations_are_found_by_exact_name() {
   TEST_ASSERT_TRUE(findAnimation("", 0) == AnimationId::Count);
 }
 
-void test_festive_mode() {
+void test_seasons_start_and_end_on_the_right_days() {
+  TEST_ASSERT_TRUE(seasonOn(11, 30) == Season::Everyday);
+  TEST_ASSERT_TRUE(seasonOn(12, 1) == Season::Christmas);
+  TEST_ASSERT_TRUE(seasonOn(12, 31) == Season::Christmas);
+  TEST_ASSERT_TRUE(seasonOn(1, 1) == Season::Everyday);
+  TEST_ASSERT_TRUE(seasonOn(1, 23) == Season::Everyday);
+  TEST_ASSERT_TRUE(seasonOn(1, 24) == Season::AustraliaDay);
+  TEST_ASSERT_TRUE(seasonOn(1, 28) == Season::AustraliaDay);
+  TEST_ASSERT_TRUE(seasonOn(1, 29) == Season::Everyday);
+  TEST_ASSERT_TRUE(seasonOn(2, 26) == Season::Everyday);
+}
+
+void test_season_picks_the_playlist() {
   Show show(255);
-  show.setFestive(true, 0);
-  TEST_ASSERT_TRUE(show.scene().animation == kFestivePlaylist[0]);
+  show.setSeason(Season::AustraliaDay, 0);
+  for (const AnimationId id : kAustraliaPlaylist) {
+    TEST_ASSERT_TRUE(show.scene().animation == id);
+    show.tick(show.scene().revision * Show::kCycleMillis * 2);
+  }
+  show.setSeason(Season::Christmas, 0);
+  TEST_ASSERT_TRUE(show.scene().animation == kChristmasPlaylist[0]);
   show.choose(AnimationId::ReadingMode, 0);
-  show.setFestive(false, 0);  // must not override a manual choice
+  show.setSeason(Season::Everyday, 0);  // must not override a manual choice
   TEST_ASSERT_TRUE(show.scene().animation == AnimationId::ReadingMode);
 }
 
 void test_button_reaches_everything_but_the_test_pattern() {
   Show show(255);
   std::set<AnimationId> seen;
-  for (int i = 0; i < 30; i++) {
+  for (int i = 0; i < kAnimationCount; i++) {
     show.chooseNext(0);
     seen.insert(show.scene().animation);
   }
@@ -583,7 +625,9 @@ int main() {
   RUN_TEST(test_cycle_follows_playlist_across_clock_wrap);
   RUN_TEST(test_choosing_stops_the_cycle_and_restarts);
   RUN_TEST(test_animations_are_found_by_exact_name);
-  RUN_TEST(test_festive_mode);
+  RUN_TEST(test_seasons_start_and_end_on_the_right_days);
+  RUN_TEST(test_season_picks_the_playlist);
+  RUN_TEST(test_solid_cubes_cover_the_wall);
   RUN_TEST(test_button_reaches_everything_but_the_test_pattern);
   RUN_TEST(test_daylight_has_no_jumps);
   RUN_TEST(test_depth_is_consistent);

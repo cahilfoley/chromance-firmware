@@ -3,17 +3,22 @@
 /// The list of animations. To add one:
 ///   1. write the class under animations/,
 ///   2. add an id to AnimationId and a name to kAnimationNames in the same position,
-///   3. add an instance to Catalog and return it from Catalog::get(),
+///   3. add the class to Catalog's slot_ and make it in catalog.cpp,
 ///   4. optionally add the id to a playlist so it shows up in the automatic cycle.
 /// Home Assistant and the simulator pick it up from here.
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
+#include <variant>
 
+#include "chromance/animations/australia_animations.h"
 #include "chromance/animations/christmas_animations.h"
 #include "chromance/animations/clock.h"
 #include "chromance/animations/cube_animations.h"
+#include "chromance/animations/cube_color_animations.h"
+#include "chromance/animations/cube_zip.h"
 #include "chromance/animations/front_animations.h"
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/snake.h"
@@ -49,6 +54,15 @@ enum class AnimationId : uint8_t {
   FairyLights,
   Snowflake,
   CandyStripes,
+  CubeZip,
+  CubeStack,
+  CubeDisco,
+  CubeSpin,
+  GreenAndGold,
+  GoldenWattle,
+  UnionJack,
+  AustralianFlag,
+  AussieFireworks,
   LayoutTest,
   Count,
 };
@@ -59,7 +73,9 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Random Pulses", "Cube Pulses",       "Rainbow Wave",      "Starburst Pulses", "Flat Rainbow", "Star Twinkle",
     "Reading Mode",  "Christmas Sparkle", "Candy Cane Pulses", "Festive Wave",     "Solid Cubes",  "Shockwave",
     "Cube Hop",      "Rain",              "Lightning",         "Snake",            "Circuit",      "Clock",
-    "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Layout Test",
+    "Snowfall",      "Christmas Tree",    "Fairy Lights",      "Snowflake",        "Candy Stripes", "Cube Zip",
+    "Cube Stack",    "Cube Disco",        "Cube Spin",         "Green And Gold",   "Golden Wattle", "Union Jack",
+    "Australian Flag", "Aussie Fireworks", "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -74,41 +90,47 @@ constexpr AnimationId kEverydayPlaylist[] = {
     AnimationId::RainbowWave, AnimationId::StarburstPulses, AnimationId::RainbowWave,
 };
 /// Automatic cycle during December.
-constexpr AnimationId kFestivePlaylist[] = {
+constexpr AnimationId kChristmasPlaylist[] = {
     AnimationId::ChristmasTree, AnimationId::Snowfall,        AnimationId::FairyLights,  AnimationId::CandyCanePulses,
     AnimationId::Snowflake,     AnimationId::ChristmasSparkle, AnimationId::CandyStripes, AnimationId::FestiveWave,
 };
 
-/// Owns one instance of every animation. No heap allocation.
+/// Automatic cycle around the 26th of January.
+constexpr AnimationId kAustraliaPlaylist[] = {
+    AnimationId::AustralianFlag, AnimationId::GreenAndGold,    AnimationId::GoldenWattle,
+    AnimationId::UnionJack,      AnimationId::AussieFireworks,
+};
+/// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
+constexpr AnimationId kCandidates[] = {
+    AnimationId::CubeZip, AnimationId::CubeStack, AnimationId::CubeDisco, AnimationId::CubeSpin,
+};
+
+/// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
+/// adding more costs next to nothing. No heap allocation.
 class Catalog {
  public:
-  Animation& get(AnimationId id);
+  Catalog() = default;
+  Catalog(const Catalog&) = delete;  // current_ points into this object
+  Catalog& operator=(const Catalog&) = delete;
+
+  /// Replace the current animation with a brand new one. It remembers nothing from last time.
+  Animation& load(AnimationId id);
+
+  /// The animation loaded last, or nullptr before the first one.
+  Animation* current() { return current_; }
 
  private:
-  WanderingPulses randomPulses_{kRandomPulses};
-  CubePulses cubePulses_;
-  RainbowWave rainbowWave_;
-  StarburstPulses starburstPulses_;
-  FlatRainbow flatRainbow_;
-  Twinkle starTwinkle_{kStarTwinkle};
-  ReadingMode readingMode_;
-  Twinkle christmasSparkle_{kChristmasSparkle};
-  WanderingPulses candyCanePulses_{kCandyCanePulses};
-  FestiveWave festiveWave_;
-  SolidCubes solidCubes_;
-  Shockwave shockwave_;
-  CubeHop cubeHop_;
-  Rain rain_;
-  Lightning lightning_;
-  Snake snake_;
-  Circuit circuit_;
-  Clock clock_;
-  Snowfall snowfall_;
-  ChristmasTree christmasTree_;
-  FairyLights fairyLights_;
-  Snowflake snowflake_;
-  CandyStripes candyStripes_;
-  LayoutTest layoutTest_;
+  template <typename T, typename... Args>
+  Animation& make(Args&&... args) {
+    return slot_.emplace<T>(std::forward<Args>(args)...);
+  }
+
+  std::variant<std::monostate, WanderingPulses, CubePulses, RainbowWave, StarburstPulses, FlatRainbow, Twinkle, ReadingMode,
+               FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
+               FairyLights, Snowflake, CandyStripes, CubeZip, CubeStack, CubeDisco, CubeSpin, GoldenWattle, UnionJack,
+               AustralianFlag, AussieFireworks, LayoutTest>
+      slot_;
+  Animation* current_ = nullptr;
 };
 
 }  // namespace chromance

@@ -18,6 +18,14 @@ constexpr float smooth(float t) {
   return t * t * (3.0f - 2.0f * t);
 }
 
+/// Ease from 0 to 1 so that the *light* rises smoothly: the square root cancels the squaring in Renderer. For the moving
+/// edge of something on a dark background. Spread it over about three LEDs or more, or it will hop from LED to LED.
+inline float glide(float t) {
+  if (t <= 0.0f) return 0.0f;
+  if (t >= 1.0f) return 1.0f;  // most LEDs are not on an edge, and square roots are slow
+  return t * std::sqrt(3.0f - 2.0f * t);
+}
+
 /// std::floor() for values that fit in an int. The ESP32 compiler turns the standard one into a slow library call.
 constexpr float fastFloor(float v) {
   const float truncated = static_cast<float>(static_cast<int>(v));

@@ -70,5 +70,6 @@ class StarburstPulses : public PulseAnimation {
 
 extern const WanderingPulses::Config kRandomPulses;
 extern const WanderingPulses::Config kCandyCanePulses;
+extern const WanderingPulses::Config kGreenAndGold;
 
 }  // namespace chromance

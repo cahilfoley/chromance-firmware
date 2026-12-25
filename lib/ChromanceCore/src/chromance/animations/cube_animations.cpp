@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "chromance/cubes.h"
 #include "chromance/theme.h"
 
 namespace chromance {
@@ -48,28 +49,15 @@ void SolidCubes::render(Stage& stage, Frame& frame, float dt) {
 }
 
 CubeHop::Cube CubeHop::buildCube(const Layout& layout, int corner) {
-  // The nodes one hop from the corner end the inner edges. The outline is every pair of strips joining two of those.
   Cube cube;
-  std::array<int, kNodeCount> touches{};
-  for (const int8_t s : layout.nodes[corner].strips) {
-    if (s == Node::kNoStrip) continue;
-    cube.level[s] = kInnerLevel;
-    const int middle = otherEnd(layout.strips[s], corner);
-    for (const int8_t t : layout.nodes[middle].strips) {
-      if (t != Node::kNoStrip && t != s) touches[otherEnd(layout.strips[t], middle)]++;
-    }
-  }
-  for (const int8_t s : layout.nodes[corner].strips) {
-    if (s == Node::kNoStrip) continue;
-    const int middle = otherEnd(layout.strips[s], corner);
-    for (const int8_t t : layout.nodes[middle].strips) {
-      if (t != Node::kNoStrip && t != s && touches[otherEnd(layout.strips[t], middle)] == 2) cube.level[t] = 1.0f;
-    }
-  }
+  const CubeShape shape = cubeAt(layout, corner);
+  for (const auto& edge : shape.inner) cube.level[edge.strip] = kInnerLevel;
+  for (const auto& edge : shape.outline) cube.level[edge.strip] = 1.0f;
   return cube;
 }
 
 void CubeHop::start(Stage& stage) {
+  hue_ = stage.random.between(0.0f, 1.0f);
   corner_ = stage.layout.cubeCorners[stage.random.below(stage.layout.cubeCornerCount)];
   previousCorner_ = -1;
   cube_ = buildCube(stage.layout, corner_);

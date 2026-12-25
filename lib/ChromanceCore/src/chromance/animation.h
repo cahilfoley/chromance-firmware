@@ -12,6 +12,8 @@ struct Stage {
   Random& random;
   /// Local time of day in seconds since midnight, or negative if it isn't known yet.
   float secondsOfDay = -1.0f;
+  /// Goes up by one each time an animation is selected. Use it to look different on every visit.
+  int visit = 0;
 };
 
 /// Base class for everything that can appear on the wall.
@@ -25,7 +27,8 @@ class Animation {
  public:
   virtual ~Animation() = default;
 
-  /// Called each time the animation is selected. The frame has already been cleared.
+  /// Called once, before the first frame. A new object is made each time the animation is selected, so nothing is left over
+  /// from last time. The frame has already been cleared.
   virtual void start(Stage&) {}
 
   /// Draw the next frame. The previous frame's contents are still there, which is how trails work.

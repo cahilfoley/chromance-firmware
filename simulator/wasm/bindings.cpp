@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <optional>
 
 using namespace chromance;
@@ -29,11 +30,12 @@ EXPORT(stripCount) int stripCount() { return kStripCount; }
 EXPORT(animationCount) int animationCount() { return kAnimationCount; }
 EXPORT(animationNamePointer) const char* animationNamePointer(int index) { return kAnimationNames[index]; }
 
-EXPORT(isFestive) int isFestive(int index) {
-  for (const AnimationId id : kFestivePlaylist) {
-    if (static_cast<int>(id) == index) return 1;
-  }
-  return 0;
+/// Which list an animation belongs in: 0 everyday, 1 Christmas, 2 Australia Day, 3 on trial.
+EXPORT(animationGroup) int animationGroup(int index) {
+  const auto isIn = [index](const auto& list) {
+    return std::any_of(std::begin(list), std::end(list), [index](AnimationId id) { return static_cast<int>(id) == index; });
+  };
+  return isIn(kChristmasPlaylist) ? 1 : isIn(kAustraliaPlaylist) ? 2 : isIn(kCandidates) ? 3 : 0;
 }
 
 /// LED positions, in strip lengths from the hub. y points down.

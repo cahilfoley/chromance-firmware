@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "chromance/catalog.h"
+#include "chromance/season.h"
 
 namespace chromance {
 
@@ -39,7 +40,7 @@ class Show {
 
   const Scene& scene() const { return scene_; }
   bool autoCycle() const { return autoCycle_; }
-  bool festive() const { return festive_; }
+  Season season() const { return season_; }
 
   void setEnabled(bool enabled) { scene_.enabled = enabled; }
   void setBrightness(uint8_t brightness) { scene_.brightness = brightness; }
@@ -51,8 +52,8 @@ class Show {
   /// Step through every animation, including the ones that never appear in the automatic cycle.
   void chooseNext(uint32_t nowMillis);
 
-  /// Swap between the everyday and Christmas playlists.
-  void setFestive(bool festive, uint32_t nowMillis);
+  /// Swap to the playlist for the time of year.
+  void setSeason(Season season, uint32_t nowMillis);
 
   /// Call regularly. Moves the automatic cycle on when it is due.
   void tick(uint32_t nowMillis);
@@ -63,7 +64,7 @@ class Show {
 
   Scene scene_;
   bool autoCycle_ = true;
-  bool festive_ = false;
+  Season season_ = Season::Everyday;
   int playlistIndex_ = 0;
   uint32_t changedAt_ = 0;
 };
