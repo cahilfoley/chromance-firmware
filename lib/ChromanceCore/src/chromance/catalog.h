@@ -109,7 +109,7 @@ constexpr AnimationId kEverydayPlaylist[] = {
     AnimationId::StarTwinkle, AnimationId::CubeZip,     AnimationId::RandomPulses, AnimationId::RainbowWave,
     AnimationId::CubeStack,   AnimationId::CubePulses,  AnimationId::RainbowWave,  AnimationId::CubeThread,
     AnimationId::StarburstPulses, AnimationId::CubeSpin, AnimationId::RainbowWave, AnimationId::CubeDisco,
-    AnimationId::CubeSwing,
+    AnimationId::Murmuration, AnimationId::CubeSwing,
 };
 /// Automatic cycle during December.
 constexpr AnimationId kChristmasPlaylist[] = {
@@ -133,7 +133,7 @@ constexpr AnimationId kHalloweenPlaylist[] = {
     AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
-constexpr std::array<AnimationId, 1> kCandidates = {AnimationId::Murmuration};
+constexpr std::array<AnimationId, 0> kCandidates = {};
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
 /// adding more costs next to nothing. No heap allocation.
