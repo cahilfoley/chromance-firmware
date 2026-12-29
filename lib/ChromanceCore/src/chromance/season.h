@@ -16,4 +16,7 @@ constexpr Season seasonOn(int month, int day) {
   return Season::Everyday;
 }
 
+/// The year that begins at the New Year closest to a date, so it is the same just before midnight as just after.
+constexpr int nearestNewYear(int year, int month) { return month > 6 ? year + 1 : year; }
+
 }  // namespace chromance

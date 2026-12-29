@@ -5,6 +5,8 @@
 //   bun run snapshot rain 1 2 4.5                several frames on one sheet
 //   bun run snapshot rain --every 0.5 --count 12 evenly spaced frames, optionally with --from
 //
+//   bun run snapshot eve --clock 23:59:49 --every 1   New Year's Eve from then on, with the wall deciding what to show
+//
 // Options: --out file.png   where to save (default: snapshots/<animation>.png)
 //          --seed 1         same seed, same picture
 //          --clock 14:30    time of day, for Clock
@@ -62,8 +64,9 @@ if (!options['no-build']) {
 const wall = await Wall.load(await Bun.file(join(simulator, 'src/generated/chromance.wasm')).arrayBuffer())
 const [wanted, ...timeArguments] = positionals
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '')
+const isEve = wanted === 'eve'
 const animation = wall.animations.find(({ key }) => wanted && plain(key) === plain(wanted))
-if (!animation) {
+if (!animation && !isEve) {
   const list = wall.animations.map(({ key }) => `  ${key}`).join('\n')
   if (wanted) fail(`There is no animation called "${wanted}". Choose from:\n${list}`)
   console.log(`Usage: bun run snapshot <animation> [seconds...]\n\nAnimations:\n${list}`)
@@ -240,7 +243,12 @@ const sheetHeight = rowCount * (height + GAP) - GAP
 const sheet = new Uint8Array(sheetWidth * sheetHeight * 3)
 
 wall.reset(Math.round(number('--seed', options.seed, 0, 4294967295)))
-wall.choose(animation)
+if (animation) {
+  wall.choose(animation)
+} else {
+  const start = secondsOfDay ?? 86400 - 70
+  wall.playEve(start > 43200 ? start - 86400 : start)
+}
 let step = 0
 let pixels = wall.render(0, secondsOfDay)
 times.forEach((time, n) => {
@@ -253,7 +261,7 @@ times.forEach((time, n) => {
   drawLabel(`${Number(time.toFixed(2))}s`, sheet, left + 10, top + 10, sheetWidth)
 })
 
-const out = resolve(options.out ?? join(simulator, `snapshots/${animation.key}.png`))
+const out = resolve(options.out ?? join(simulator, `snapshots/${animation?.key ?? 'eve'}.png`))
 mkdirSync(dirname(out), { recursive: true })
 await Bun.write(out, encodePng(sheet, sheetWidth, sheetHeight))
 console.log(out)

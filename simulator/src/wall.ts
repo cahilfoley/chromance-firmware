@@ -12,6 +12,10 @@ interface Exports {
   reset(seed: number): void
   choose(index: number): void
   setTimeOfDay(seconds: number): void
+  setNewYear(year: number): void
+  playEve(seconds: number): void
+  eveTime(): number
+  shownAnimation(): number
   render(dt: number): void
   pixelsPointer(): number
   drawBufferPointer(): number
@@ -45,6 +49,12 @@ function toKey(name: string): string {
 function currentSecondsOfDay(): number {
   const now = new Date()
   return (now.getHours() * 60 + now.getMinutes()) * 60 + now.getSeconds() + now.getMilliseconds() / 1000
+}
+
+/** The year that begins at the New Year closest to today. */
+function nearestNewYear(): number {
+  const now = new Date()
+  return now.getFullYear() + (now.getMonth() >= 6 ? 1 : 0)
 }
 
 /** The firmware's renderer, running in the browser. Positions are in strip lengths from the hub, with y down. */
@@ -91,9 +101,27 @@ export class Wall {
     this.wasm.reset(seed)
   }
 
+  /**
+   * Play the night of New Year's Eve from a number of seconds after midnight, negative before it. The wall decides what to
+   * show, by the same rules as the real one. Choosing an animation ends it.
+   */
+  playEve(seconds: number): void {
+    this.wasm.playEve(seconds)
+  }
+
+  /** How far New Year's Eve has got, in seconds after midnight. */
+  get eveTime(): number {
+    return this.wasm.eveTime()
+  }
+
+  get shown(): AnimationInfo {
+    return this.animations[this.wasm.shownAnimation()]
+  }
+
   /** Advance by `dt` seconds and return the light from each LED as r, g, b, where 65535 is a channel at full power. */
   render(dt: number, secondsOfDay = currentSecondsOfDay()): Uint16Array {
     this.wasm.setTimeOfDay(secondsOfDay)
+    this.wasm.setNewYear(nearestNewYear())
     this.wasm.render(dt)
     return new Uint16Array(this.wasm.memory.buffer, this.wasm.pixelsPointer(), this.leds.length * 3)
   }

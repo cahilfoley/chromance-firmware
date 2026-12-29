@@ -104,6 +104,8 @@ Animation& Catalog::load(AnimationId id) {
         return make<CubeThread>(kChristmasTour);
       case AnimationId::Murmuration:
         return make<Murmuration>();
+      case AnimationId::NewYearCountdown:
+        return make<NewYearCountdown>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

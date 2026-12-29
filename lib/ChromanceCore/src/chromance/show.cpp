@@ -12,12 +12,14 @@ Show::Show(uint8_t brightness, uint32_t nowMillis) {
 void Show::choose(AnimationId id, uint32_t nowMillis) {
   autoCycle_ = false;
   drawing_ = false;
+  countingDown_ = false;
   show(id, nowMillis);
 }
 
 void Show::chooseNext(uint32_t nowMillis) {
-  int next = static_cast<int>(drawing_ ? interrupted_ : scene_.animation);
+  int next = static_cast<int>(drawing_ || countingDown_ ? interrupted_ : scene_.animation);
   drawing_ = false;
+  countingDown_ = false;
   // An empty drawing and the test pattern would only look broken.
   do {
     next = (next + 1) % kAnimationCount;
@@ -26,6 +28,7 @@ void Show::chooseNext(uint32_t nowMillis) {
 }
 
 void Show::draw(uint32_t nowMillis) {
+  if (countingDown_) return;
   drawnAt_ = nowMillis;
   if (scene_.animation == AnimationId::LiveDraw) return;
   interrupted_ = scene_.animation;
@@ -36,21 +39,36 @@ void Show::draw(uint32_t nowMillis) {
 void Show::finishDrawing(uint32_t nowMillis) {
   if (!drawing_) return;
   drawing_ = false;
-  if (autoCycle_) {
-    showFromPlaylist(nowMillis);
-  } else {
-    show(interrupted_, nowMillis);
-  }
+  resume(nowMillis);
 }
 
 void Show::setSeason(Season season, uint32_t nowMillis) {
   if (season == season_) return;
   season_ = season;
   playlistIndex_ = 0;
-  if (autoCycle_ && !drawing_) showFromPlaylist(nowMillis);
+  if (autoCycle_ && !drawing_ && !countingDown_) showFromPlaylist(nowMillis);
+}
+
+void Show::followCalendar(int month, int day, int secondsOfDay, uint32_t nowMillis) {
+  setSeason(seasonOn(month, day), nowMillis);
+
+  const bool due = NewYearCountdown::isDue(month, day, secondsOfDay);
+  if (due == countdownDue_) return;
+  countdownDue_ = due;
+  if (due) {
+    if (!drawing_) interrupted_ = scene_.animation;
+    drawing_ = false;
+    countingDown_ = true;
+    show(AnimationId::NewYearCountdown, nowMillis);
+  } else if (countingDown_) {
+    countingDown_ = false;
+    playlistIndex_ = 0;
+    resume(nowMillis);
+  }
 }
 
 void Show::tick(uint32_t nowMillis) {
+  if (countingDown_) return;
   if (drawing_) {
     if (nowMillis - drawnAt_ >= kDrawingMillis) finishDrawing(nowMillis);
     return;
@@ -65,6 +83,15 @@ void Show::show(AnimationId id, uint32_t nowMillis) {
   scene_.animation = id;
   scene_.revision++;
   changedAt_ = nowMillis;
+}
+
+/// Go back to what was on before an interruption.
+void Show::resume(uint32_t nowMillis) {
+  if (autoCycle_) {
+    showFromPlaylist(nowMillis);
+  } else {
+    show(interrupted_, nowMillis);
+  }
 }
 
 void Show::showFromPlaylist(uint32_t nowMillis) {

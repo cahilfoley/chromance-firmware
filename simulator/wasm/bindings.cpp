@@ -19,6 +19,30 @@ Renderer& renderer() {
 }
 
 Scene scene;
+
+/// Stands in for the wall's controller while New Year's Eve is being played.
+struct Eve {
+  Show show{255};
+  double time = 0.0;  ///< Seconds after midnight, negative before it.
+  double nextCheck = 0.0;
+  double started = 0.0;
+
+  const Scene& advance(double dt) {
+    time += dt;
+    const uint32_t millis = static_cast<uint32_t>((time - started) * 1000.0);
+    const bool before = time < 0.0;
+    const double secondsOfDay = before ? time + 86400.0 : time;
+    if (time >= nextCheck) {
+      nextCheck = time + 1.0;  // the wall looks at its clock once a second too
+      show.followCalendar(before ? 12 : 1, before ? 31 : 1, static_cast<int>(secondsOfDay), millis);
+    }
+    show.tick(millis);
+    renderer().setTimeOfDay(static_cast<float>(secondsOfDay));
+    return show.scene();
+  }
+};
+std::optional<Eve> eve;
+
 std::array<Light, kLedCount> average;
 
 }  // namespace
@@ -40,7 +64,7 @@ EXPORT(animationGroup) int animationGroup(int index) {
   if (isIn(kChristmasPlaylist)) return 1;
   if (isIn(kAustraliaPlaylist)) return 2;
   if (isIn(kCandidates)) return 3;
-  if (isIn(kNewYearPlaylist)) return 4;
+  if (isIn(kNewYearPlaylist) || index == static_cast<int>(AnimationId::NewYearCountdown)) return 4;
   return isIn(kHalloweenPlaylist) ? 5 : 0;
 }
 
@@ -61,13 +85,28 @@ EXPORT(stripEnd) float stripEnd(int strip, int component) {
 EXPORT(reset) void reset(uint32_t seed) {
   instance.emplace(seed);
   scene = Scene{};
+  eve.reset();
 }
 
 EXPORT(choose) void choose(int index) {
+  if (eve) scene = eve->show.scene();  // so that the revision goes on from there
+  eve.reset();
   scene.animation = static_cast<AnimationId>(index);
   scene.revision++;
 }
 
+/// Play the night of New Year's Eve from a number of seconds after midnight, negative before it, with the wall deciding for
+/// itself what to show.
+EXPORT(playEve) void playEve(double seconds) {
+  reset(1);
+  eve.emplace();
+  eve->time = eve->started = eve->nextCheck = seconds;
+}
+/// Where it has got to.
+EXPORT(eveTime) double eveTime() { return eve ? eve->time : 0.0; }
+EXPORT(shownAnimation) int shownAnimation() { return static_cast<int>(eve ? eve->show.scene().animation : scene.animation); }
+
+EXPORT(setNewYear) void setNewYear(int year) { renderer().setNewYear(year); }
 EXPORT(setTimeOfDay) void setTimeOfDay(float seconds) { renderer().setTimeOfDay(seconds); }
 
 /// Advance by `dt` seconds in the same small steps as the wall, and average the light over them. That is what an eye sees:
@@ -82,7 +121,8 @@ EXPORT(render) void render(float dt) {
   sum.fill(0);
   scene.brightness = 255;
   for (int step = 0; step < steps; step++) {
-    renderer().render(scene, dt / static_cast<float>(steps));
+    const float stepSeconds = dt / static_cast<float>(steps);
+    renderer().render(eve ? eve->advance(stepSeconds) : scene, stepSeconds);
     for (int i = 0; i < kLedCount; i++) {
       const Light& light = renderer().pixels()[i];
       sum[i * 3] += light.r;

@@ -18,10 +18,28 @@ const GROUPS: [Group, string][] = [
   ['everyday', 'Everyday'],
 ]
 
+/** Places to start watching New Year's Eve, in seconds after midnight. */
+const EVE_MOMENTS: [string, number][] = [
+  ['11:54:45 pm, just before', -315],
+  ['11:57 pm, filling up', -180],
+  ['11:58:50 pm, last minute', -70],
+  ['11:59:45 pm, last seconds', -15],
+  ['12:02:20 am, finale', 140],
+  ['12:02:50 am, what comes after', 170],
+]
+
+function clockText(secondsAfterMidnight: number): string {
+  const total = Math.floor(secondsAfterMidnight + 86400) % 86400
+  const two = (value: number) => String(value).padStart(2, '0')
+  const hour = Math.floor(total / 3600)
+  return `${hour % 12 || 12}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)} ${hour < 12 ? 'am' : 'pm'}`
+}
+
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
   cubeThread: 'A cube\'s outline unwinds into one long thread and winds itself around another cube.',
   christmasCubeThread: 'Cube Thread in red, green, white and gold.',
+  newYearCountdown: 'The last 70 seconds and the midnight show, over and over. On the night it follows the clock.',
   murmuration: 'Particles make a shape, take off as a flock and settle into the next. They fly over the gaps.',
   cubeSwing: 'Lit edges swing round three cubes together, one way and then the other, never quite stopping.',
   newYearFireworks: 'Rockets burst in party colours and leave crackling sparks.',
@@ -75,10 +93,23 @@ async function start(): Promise<void> {
     element('groups').append(section)
   }
 
+  const eveButtons = new Map<number, HTMLButtonElement>()
+  let eve = false
+  for (const [label, seconds] of EVE_MOMENTS) {
+    const button = document.createElement('button')
+    button.className = 'animation'
+    button.textContent = label
+    button.addEventListener('click', () => playEve(seconds))
+    element('eve').append(button)
+    eveButtons.set(seconds, button)
+  }
+
   let current = ordered[0]
 
   function select(animation: AnimationInfo): void {
     current = animation
+    eve = false
+    for (const button of eveButtons.values()) button.classList.remove('active')
     wall.choose(animation)
     element('animationName').textContent = animation.name
     element('animationNote').textContent = NOTES[animation.key] ?? ''
@@ -90,7 +121,30 @@ async function start(): Promise<void> {
 
     const url = new URL(window.location.href)
     url.searchParams.set('animation', animation.key)
+    url.searchParams.delete('eve')
     window.history.replaceState({}, '', url)
+  }
+
+  function playEve(seconds: number): void {
+    eve = true
+    wall.playEve(seconds)
+    for (const button of buttons.values()) {
+      button.classList.remove('active')
+      button.setAttribute('aria-pressed', 'false')
+    }
+    for (const [other, button] of eveButtons) button.classList.toggle('active', other === seconds)
+
+    const url = new URL(window.location.href)
+    url.searchParams.set('eve', String(seconds))
+    url.searchParams.delete('animation')
+    window.history.replaceState({}, '', url)
+  }
+
+  function showEveClock(): void {
+    const clock = clockText(wall.eveTime)
+    const note = `New Year's Eve: ${wall.shown.name}`
+    if (element('animationName').textContent !== clock) element('animationName').textContent = clock
+    if (element('animationNote').textContent !== note) element('animationNote').textContent = note
   }
 
   function step(by: number): void {
@@ -109,8 +163,13 @@ async function start(): Promise<void> {
   slider('brightness', (fraction) => (renderer.brightness = fraction))
   slider('room', (fraction) => (renderer.room = fraction))
 
-  const requested = new URLSearchParams(window.location.search).get('animation')
-  select(ordered.find((animation) => animation.key === requested) ?? current)
+  const parameters = new URLSearchParams(window.location.search)
+  const eveStart = parameters.get('eve')
+  if (eveStart !== null && Math.abs(Number(eveStart)) <= 12 * 3600) {
+    playEve(Number(eveStart))
+  } else {
+    select(ordered.find((animation) => animation.key === parameters.get('animation')) ?? current)
+  }
 
   let lastFrame = performance.now()
   let framesSince = lastFrame
@@ -119,6 +178,7 @@ async function start(): Promise<void> {
   function animate(now: number): void {
     renderer.render(wall.render((now - lastFrame) / 1000))
     lastFrame = now
+    if (eve) showEveClock()
 
     frames++
     if (now - framesSince > 1000) {

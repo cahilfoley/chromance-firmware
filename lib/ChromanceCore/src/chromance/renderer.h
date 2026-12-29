@@ -19,8 +19,11 @@ class Renderer {
   /// Advance by `dt` seconds. Returns true if the output differs from last time and so needs sending to the LEDs.
   bool render(const Scene& scene, float dt);
 
-  /// Tell the animations the local time, in seconds since midnight. Only the clock uses it.
+  /// Tell the animations the local time, in seconds since midnight.
   void setTimeOfDay(float seconds) { secondsOfDay_ = seconds; }
+
+  /// Tell them which year is about to begin, or just has. See nearestNewYear().
+  void setNewYear(int year) { newYear_ = year; }
 
   /// Carry out an instruction from a drawing page. It shows while the scene is LiveDraw, and is kept until then.
   void draw(const DrawCommand& command);
@@ -48,6 +51,7 @@ class Renderer {
   float fade_ = 0.0f;  ///< 0 = black, 1 = fully visible.
   float brightness_ = 0.0f;  ///< 0 to 255, following Scene::brightness smoothly.
   float secondsOfDay_ = -1.0f;
+  int newYear_ = 2027;
   std::array<Light, kLedCount> pixels_{};
 };
 

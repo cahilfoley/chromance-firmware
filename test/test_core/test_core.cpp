@@ -8,10 +8,12 @@
 #include <cstdlib>
 #include <memory>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "chromance/animations/clock.h"
 #include "chromance/animations/cube_zip.h"
+#include "chromance/animations/new_year_countdown.h"
 #include "chromance/animations/snake.h"
 #include "chromance/apa102.h"
 #include "chromance/daylight.h"
@@ -822,6 +824,174 @@ void test_every_animation_survives_odd_frame_times() {
   }
 }
 
+// ---------------------------------------------------------------- New Year's Eve
+
+/// The controller's part in the night. Times are in seconds after midnight, negative before it.
+struct Eve {
+  Show show{255};
+  int time;
+
+  explicit Eve(int start) : time(start) { check(); }
+  uint32_t millis() const { return static_cast<uint32_t>(time + 200000) * 1000; }
+  void check() {
+    const bool before = time < 0;
+    show.followCalendar(before ? 12 : 1, before ? 31 : 1, before ? time + 86400 : time, millis());
+    show.tick(millis());
+  }
+  void runTo(int end) {
+    while (time < end) {
+      time++;
+      check();
+    }
+  }
+  AnimationId shown() const { return show.scene().animation; }
+};
+
+void test_countdown_takes_over_and_gives_back() {
+  Eve eve(-2 * 3600);
+  while (eve.time < -300) {
+    TEST_ASSERT_TRUE(eve.shown() != AnimationId::NewYearCountdown);
+    eve.runTo(eve.time + 1);
+  }
+  // Nothing else may touch the scene until the show is over, or the wall would fade to black in the middle.
+  const uint32_t scene = eve.show.scene().pack();
+  while (eve.time < 180) {
+    TEST_ASSERT_TRUE(eve.shown() == AnimationId::NewYearCountdown);
+    TEST_ASSERT_EQUAL_UINT32(scene, eve.show.scene().pack());
+    eve.runTo(eve.time + 1);
+  }
+  TEST_ASSERT_TRUE(eve.shown() == kNewYearPlaylist[0]);
+  TEST_ASSERT_TRUE(eve.show.autoCycle());
+  std::set<AnimationId> after;
+  while (eve.time < 3600) {
+    eve.runTo(eve.time + 1);
+    after.insert(eve.shown());
+  }
+  TEST_ASSERT_EQUAL(3, after.size());  // the whole New Year cycle, and no second countdown
+  TEST_ASSERT_EQUAL(0, after.count(AnimationId::NewYearCountdown));
+}
+
+void test_countdown_respects_people() {
+  // Something chosen by hand gives way, and comes back.
+  Eve chosen(-1000);
+  chosen.show.choose(AnimationId::Champagne, chosen.millis());
+  chosen.runTo(-10);
+  TEST_ASSERT_TRUE(chosen.shown() == AnimationId::NewYearCountdown);
+  chosen.runTo(200);
+  TEST_ASSERT_TRUE(chosen.shown() == AnimationId::Champagne);
+  TEST_ASSERT_FALSE(chosen.show.autoCycle());
+
+  // Choosing during the countdown calls it off.
+  Eve called(-400);
+  called.runTo(-100);
+  called.show.choose(AnimationId::Rain, called.millis());
+  called.runTo(400);
+  TEST_ASSERT_TRUE(called.shown() == AnimationId::Rain);
+
+  // A drawing gives way, and nobody can draw over midnight.
+  Eve drawn(-310);
+  const AnimationId before = drawn.shown();
+  drawn.show.draw(drawn.millis());
+  drawn.runTo(-5);
+  drawn.show.draw(drawn.millis());
+  drawn.show.finishDrawing(drawn.millis());
+  TEST_ASSERT_TRUE(drawn.shown() == AnimationId::NewYearCountdown);
+  drawn.show.setAutoCycle(false);
+  drawn.runTo(200);
+  TEST_ASSERT_TRUE(drawn.shown() == before);
+
+  // A wall that is off stays off, and one that starts late joins in.
+  Eve late(-60);
+  TEST_ASSERT_TRUE(late.shown() == AnimationId::NewYearCountdown);
+  late.show.setEnabled(false);
+  late.runTo(10);
+  TEST_ASSERT_FALSE(late.show.scene().enabled);
+}
+
+void test_countdown_is_only_at_new_year() {
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 31, 86099));
+  TEST_ASSERT_TRUE(NewYearCountdown::isDue(12, 31, 86100));
+  TEST_ASSERT_TRUE(NewYearCountdown::isDue(1, 1, 179));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(1, 1, 180));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 30, 86399));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(1, 2, 0));
+  TEST_ASSERT_EQUAL(2027, nearestNewYear(2026, 12));
+  TEST_ASSERT_EQUAL(2027, nearestNewYear(2027, 1));
+}
+
+float secondsOfDayAt(double time) { return static_cast<float>(time < 0 ? time + 86400.0 : time); }
+
+void test_countdown_keeps_time() {
+  const Layout layout;
+  Random random(4);
+  const auto frame = std::make_unique<Frame>();
+  const auto countdown = std::make_unique<NewYearCountdown>();
+  Stage stage{layout, random};
+  // A wall clock that gets corrected by 0.4 s just after midnight, back into the old year.
+  stage.secondsOfDay = secondsOfDayAt(-20.0);
+  countdown->start(stage);
+  float last = -21.0f;
+  double real = -20.0;
+  for (int i = 0; i < 40 * 500; i++) {
+    real += 0.002;
+    const double clock = real < 0.05 ? real : real - 0.4;
+    stage.secondsOfDay = secondsOfDayAt(clock);
+    countdown->render(stage, *frame, 0.002f);
+    TEST_ASSERT_TRUE(countdown->time() > last);  // midnight comes once
+    if (real < 0.05) TEST_ASSERT_FLOAT_WITHIN(0.02f, static_cast<float>(real), countdown->time());
+    last = countdown->time();
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, 19.6f, last);
+
+  // After being switched off for a while it catches up at once.
+  stage.secondsOfDay = 100.0f;
+  countdown->render(stage, *frame, 0.002f);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, countdown->time());
+}
+
+void test_numerals_show_in_their_own_second() {
+  // Strips lit by each numeral from 10 down to 1.
+  constexpr int kStripsLit[] = {10, 11, 12, 5, 11, 8, 7, 8, 8, 2};
+  const auto renderer = std::make_unique<Renderer>(3);
+  const Scene scene = sceneFor(AnimationId::NewYearCountdown);
+  double time = -15.0;
+  const auto runTo = [&](double end) {
+    for (; time < end; time += 0.002) {
+      renderer->setTimeOfDay(secondsOfDayAt(time));
+      renderer->render(scene, 0.002f);
+    }
+  };
+  for (int n = 10; n >= 1; n--) {
+    for (const double part : {0.2, 0.95}) {
+      runTo(-n + part);
+      int lit = 0;
+      for (const Strip& strip : renderer->layout().strips) lit += renderer->pixels()[strip.ledFromTop(7)].r > 10000;
+      TEST_ASSERT_EQUAL(kStripsLit[10 - n], lit);
+    }
+  }
+}
+
+void test_countdown_is_easy_on_the_power_supply() {
+  // A reset at midnight would be a pity. Cube Stack and Union Jack, which the wall has shown often, use 9 to 10 A.
+  constexpr float kAmpsPerLight = 0.02f / 65535.0f;
+  const auto renderer = std::make_unique<Renderer>(8);
+  const Scene scene = sceneFor(AnimationId::NewYearCountdown);
+  float highest = 0.0f;
+  int darkFrames = 0;
+  int longestDark = 0;
+  for (double time = -300.0; time < 180.0; time += 0.01) {
+    renderer->setTimeOfDay(secondsOfDayAt(time));
+    renderer->render(scene, 0.01f);
+    float sum = 0.0f;
+    for (const Light& p : renderer->pixels()) sum += static_cast<float>(p.r) + static_cast<float>(p.g) + static_cast<float>(p.b);
+    highest = std::max(highest, sum * kAmpsPerLight);
+    darkFrames = isDark(*renderer) ? darkFrames + 1 : 0;
+    if (time > -299.0) longestDark = std::max(longestDark, darkFrames);
+  }
+  TEST_ASSERT_TRUE_MESSAGE(highest < 9.0f, std::to_string(highest).c_str());
+  TEST_ASSERT_LESS_THAN(150, longestDark);  // hundredths of a second
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_strips_are_unit_length_and_nodes_agree);
@@ -871,5 +1041,11 @@ int main() {
   RUN_TEST(test_clock_reads_correctly);
   RUN_TEST(test_snake_eats_and_starts_again);
   RUN_TEST(test_every_animation_survives_odd_frame_times);
+  RUN_TEST(test_countdown_takes_over_and_gives_back);
+  RUN_TEST(test_countdown_respects_people);
+  RUN_TEST(test_countdown_is_only_at_new_year);
+  RUN_TEST(test_countdown_keeps_time);
+  RUN_TEST(test_numerals_show_in_their_own_second);
+  RUN_TEST(test_countdown_is_easy_on_the_power_supply);
   return UNITY_END();
 }

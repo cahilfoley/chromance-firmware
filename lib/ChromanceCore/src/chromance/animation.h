@@ -16,6 +16,8 @@ struct Stage {
   float secondsOfDay = -1.0f;
   /// Goes up by one each time an animation is selected. Use it to look different on every visit.
   int visit = 0;
+  /// The year that the nearest New Year begins. See nearestNewYear().
+  int newYear = 2027;
   /// What people have drawn on their phones. Only LiveDraw uses it.
   Drawing* drawing = nullptr;
 };

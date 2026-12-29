@@ -55,11 +55,17 @@ class Show {
   void chooseNext(uint32_t nowMillis);
 
   /// Someone is drawing. Show it until they finish or stop for a while, then go back to what was on.
+  /// Has no effect during the countdown.
   void draw(uint32_t nowMillis);
   void finishDrawing(uint32_t nowMillis);
 
   /// Swap to the playlist for the time of year.
   void setSeason(Season season, uint32_t nowMillis);
+
+  /// Call about once a second, once the time is known. Follows the seasons, and puts the countdown on around midnight on New
+  /// Year's Eve, whatever else is showing. Afterwards the wall goes back to what was on. Choosing something else calls the
+  /// countdown off. It doesn't switch the wall on.
+  void followCalendar(int month, int day, int secondsOfDay, uint32_t nowMillis);
 
   /// Call regularly. Moves the automatic cycle on when it is due.
   void tick(uint32_t nowMillis);
@@ -67,6 +73,7 @@ class Show {
  private:
   void show(AnimationId id, uint32_t nowMillis);
   void showFromPlaylist(uint32_t nowMillis);
+  void resume(uint32_t nowMillis);
 
   Scene scene_;
   bool autoCycle_ = true;
@@ -75,7 +82,9 @@ class Show {
   uint32_t changedAt_ = 0;
 
   bool drawing_ = false;  ///< Interrupted by draw(). False if LiveDraw was chosen by hand.
-  AnimationId interrupted_ = AnimationId::StarTwinkle;
+  bool countdownDue_ = false;
+  bool countingDown_ = false;  ///< Interrupted by followCalendar(). False if it was called off or chosen by hand.
+  AnimationId interrupted_ = AnimationId::StarTwinkle;  ///< By either.
   uint32_t drawnAt_ = 0;
 };
 

@@ -25,6 +25,7 @@
 #include "chromance/animations/halloween_animations.h"
 #include "chromance/animations/live_draw.h"
 #include "chromance/animations/murmuration.h"
+#include "chromance/animations/new_year_countdown.h"
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/snake.h"
 #include "chromance/animations/twinkle.h"
@@ -80,6 +81,7 @@ enum class AnimationId : uint8_t {
   CubeThread,
   ChristmasCubeThread,
   Murmuration,
+  NewYearCountdown,
   LayoutTest,
   Count,
 };
@@ -95,7 +97,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
     "Live Draw",
-    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "Layout Test",
+    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "New Year Countdown", "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -119,7 +121,7 @@ constexpr AnimationId kChristmasPlaylist[] = {
     AnimationId::CandyStripes, AnimationId::FestiveWave,
 };
 
-/// Automatic cycle on New Year's Eve and New Year's Day.
+/// Automatic cycle on New Year's Eve and New Year's Day. Show interrupts it for NewYearCountdown around midnight.
 constexpr AnimationId kNewYearPlaylist[] = {
     AnimationId::NewYearFireworks, AnimationId::Champagne, AnimationId::NewYearFireworks, AnimationId::CubeDisco,
 };
@@ -159,7 +161,7 @@ class Catalog {
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeThread, Murmuration, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
-               Kangaroo, LiveDraw, LayoutTest>
+               Kangaroo, LiveDraw, NewYearCountdown, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };
