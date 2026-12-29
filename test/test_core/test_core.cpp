@@ -999,6 +999,21 @@ void test_countdown_is_easy_on_the_power_supply() {
   TEST_ASSERT_LESS_THAN(150, longestDark);  // hundredths of a second
 }
 
+void test_midnight_show_parts_are_in_order() {
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, MidnightShow::part(0).start);
+  for (int i = 1; i < MidnightShow::partCount(); i++) {
+    const float length = MidnightShow::part(i).start - MidnightShow::part(i - 1).start;
+    TEST_ASSERT_TRUE(length > 8.0f && length < 22.0f);
+    // Every piece draws something from start to end.
+    const auto renderer = std::make_unique<Renderer>(2);
+    for (float into = 0.0f; into < length; into += 0.05f) {
+      renderer->setTimeOfDay(MidnightShow::part(i - 1).start + into);
+      renderer->render(sceneFor(AnimationId::NewYearCountdown), 0.05f);
+      if (into > 1.5f) TEST_ASSERT_FALSE_MESSAGE(isDark(*renderer), MidnightShow::part(i - 1).name);
+    }
+  }
+}
+
 void test_midnight_show_glides() {
   // No LED may jump, at the wall's frame rate, by more than a sixth of its light. Glitter flares up at once, on purpose, so
   // look at what most of the LEDs do.
@@ -1073,6 +1088,7 @@ int main() {
   RUN_TEST(test_countdown_keeps_time);
   RUN_TEST(test_numerals_show_in_their_own_second);
   RUN_TEST(test_countdown_is_easy_on_the_power_supply);
+  RUN_TEST(test_midnight_show_parts_are_in_order);
   RUN_TEST(test_midnight_show_glides);
   return UNITY_END();
 }

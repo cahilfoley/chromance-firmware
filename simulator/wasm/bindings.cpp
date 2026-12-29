@@ -106,6 +106,11 @@ EXPORT(playEve) void playEve(double seconds) {
 EXPORT(eveTime) double eveTime() { return eve ? eve->time : 0.0; }
 EXPORT(shownAnimation) int shownAnimation() { return static_cast<int>(eve ? eve->show.scene().animation : scene.animation); }
 
+/// The parts of the midnight show, in order.
+EXPORT(showPartCount) int showPartCount() { return MidnightShow::partCount(); }
+EXPORT(showPartName) const char* showPartName(int index) { return MidnightShow::part(index).name; }
+EXPORT(showPartStart) float showPartStart(int index) { return MidnightShow::part(index).start; }
+
 EXPORT(setNewYear) void setNewYear(int year) { renderer().setNewYear(year); }
 EXPORT(setTimeOfDay) void setTimeOfDay(float seconds) { renderer().setTimeOfDay(seconds); }
 

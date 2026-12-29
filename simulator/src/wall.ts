@@ -16,6 +16,9 @@ interface Exports {
   playEve(seconds: number): void
   eveTime(): number
   shownAnimation(): number
+  showPartCount(): number
+  showPartName(index: number): number
+  showPartStart(index: number): number
   render(dt: number): void
   pixelsPointer(): number
   drawBufferPointer(): number
@@ -62,6 +65,8 @@ export class Wall {
   readonly leds: Point[]
   readonly strips: { from: Point; to: Point }[]
   readonly animations: AnimationInfo[]
+  /** The parts of the midnight show in order, with when they start in seconds after midnight. */
+  readonly showParts: { name: string; start: number }[]
 
   private constructor(private readonly wasm: Exports) {
     this.leds = Array.from({ length: wasm.ledCount() }, (_, i) => ({ x: wasm.ledX(i), y: wasm.ledY(i) }))
@@ -73,6 +78,10 @@ export class Wall {
       const name = this.readString(wasm.animationNamePointer(index))
       return { index, name, key: toKey(name), group: GROUPS[wasm.animationGroup(index)] }
     })
+    this.showParts = Array.from({ length: wasm.showPartCount() }, (_, i) => ({
+      name: this.readString(wasm.showPartName(i)),
+      start: wasm.showPartStart(i),
+    }))
   }
 
   /** Start the compiled firmware core, chromance.wasm. */

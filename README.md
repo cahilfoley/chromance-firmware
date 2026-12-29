@@ -49,8 +49,9 @@ everyday ones otherwise. Animations listed in `kCandidates` in `catalog.h` are o
 when chosen.
 
 On New Year's Eve the wall counts down from 23:55 and celebrates until 00:03, whatever else it was showing, and then goes
-back to that. It has to be switched on already. Choosing another animation calls it off. The timing is in
-`animations/new_year_countdown.h`. To see the night from any moment, use the "Play New Year's Eve from" buttons in the
+back to that. It does so every year, with the new year's own number. It has to be switched on already. Choosing another
+animation calls it off. The countdown is in `animations/new_year_countdown.h` and the show's running order in
+`midnight_show.cpp`. To see the night from any moment, use the "Play New Year's Eve from" buttons in the
 simulator, add `?eve=-15` to its address (seconds after midnight), or run
 `bun run snapshot eve --clock 23:59:49 --every 1`.
 

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <optional>
+
 #include "chromance/animation.h"
 #include "chromance/animations/celebration_animations.h"
-#include "chromance/cubes.h"
+#include "chromance/midnight_show.h"
 
 namespace chromance {
 
@@ -11,8 +13,7 @@ namespace chromance {
 ///  - From 23:55 the wall fills with champagne. It is full ten seconds before midnight. In the last minute it glows with
 ///    every second.
 ///  - Numerals count the last ten seconds, each drawn along the strips.
-///  - At midnight rings of light burst from the hub and the new year appears digit by digit. Then set pieces follow each
-///    other: volleys of rings, pinwheels, popping cubes and rising waves. The finale has all of them at once.
+///  - At midnight the show begins. See midnight_show.h.
 ///
 /// It is one animation, because changing to another takes half a second of fading, and midnight can't wait. Everything
 /// follows the time of day, so it is right however late it starts. Chosen by hand at any other time, it rehearses: the last
@@ -20,7 +21,7 @@ namespace chromance {
 class NewYearCountdown : public Animation {
  public:
   static constexpr int kCountdownSeconds = 5 * 60;
-  static constexpr int kShowSeconds = 3 * 60;
+  static constexpr int kShowSeconds = static_cast<int>(MidnightShow::kSeconds);
 
   /// Whether to take over the wall, `seconds` after midnight on a date. `month` is 1 to 12.
   static constexpr bool isDue(int month, int day, int seconds) {
@@ -40,16 +41,12 @@ class NewYearCountdown : public Animation {
   void followClock(float secondsOfDay, float dt);
   void drawGlass(Stage& stage, Frame& frame, float dt);
   void drawNumerals(const Layout& layout, Frame& frame) const;
-  void drawOpening(Stage& stage, Frame& frame, float time) const;
-  void drawSetPieces(const Layout& layout, Frame& frame, float time) const;
-  void drawFinale(const Layout& layout, Frame& frame, float time) const;
-  void drawCubes(const Layout& layout, Frame& frame, float age, float every, float level) const;
   void glitter(Stage& stage, Frame& frame, float dt, float perSecond);
 
   float time_ = 0.0f;
   bool rehearsing_ = false;
   Champagne champagne_;
-  std::array<CubeShape, 8> cubes_;
+  std::optional<MidnightShow> show_;  ///< Always there after start().
   std::array<float, kLedCount> glitter_{};
 };
 

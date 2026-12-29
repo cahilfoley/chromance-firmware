@@ -18,15 +18,12 @@ const GROUPS: [Group, string][] = [
   ['everyday', 'Everyday'],
 ]
 
-/** Places to start watching New Year's Eve, in seconds after midnight. */
+/** Places to start watching New Year's Eve before midnight, in seconds after midnight. */
 const EVE_MOMENTS: [string, number][] = [
-  ['11:54:45 pm, just before', -315],
-  ['11:57 pm, filling up', -180],
-  ['11:58:50 pm, last minute', -70],
-  ['11:59:45 pm, last seconds', -15],
-  ['12:00:08 am, the show', 8],
-  ['12:02:28 am, finale', 148],
-  ['12:02:50 am, what comes after', 170],
+  ['Just before it starts', -315],
+  ['Filling up', -180],
+  ['Last minute', -70],
+  ['Last 15 seconds', -15],
 ]
 
 function clockText(secondsAfterMidnight: number): string {
@@ -96,10 +93,13 @@ async function start(): Promise<void> {
 
   const eveButtons = new Map<number, HTMLButtonElement>()
   let eve = false
-  for (const [label, seconds] of EVE_MOMENTS) {
+  const parts = wall.showParts.map(({ name, start }): [string, number] => [name, Math.round(start * 10) / 10])
+  for (const [label, seconds] of [...EVE_MOMENTS, ...parts, ['What comes after', 175] as [string, number]]) {
     const button = document.createElement('button')
     button.className = 'animation'
-    button.textContent = label
+    const time = document.createElement('small')
+    time.textContent = clockText(seconds)
+    button.append(time, label)
     button.addEventListener('click', () => playEve(seconds))
     element('eve').append(button)
     eveButtons.set(seconds, button)
@@ -143,7 +143,10 @@ async function start(): Promise<void> {
 
   function showEveClock(): void {
     const clock = clockText(wall.eveTime)
-    const note = `New Year's Eve: ${wall.shown.name}`
+    // While the show runs, say which part this is.
+    const isShow = wall.shown.key === 'newYearCountdown' && wall.eveTime >= 0
+    const part = isShow ? wall.showParts.filter(({ start }) => start <= wall.eveTime).at(-1) : undefined
+    const note = `New Year's Eve: ${part?.name ?? wall.shown.name}`
     if (element('animationName').textContent !== clock) element('animationName').textContent = clock
     if (element('animationNote').textContent !== note) element('animationNote').textContent = note
   }
@@ -177,7 +180,8 @@ async function start(): Promise<void> {
   let frames = 0
 
   function animate(now: number): void {
-    renderer.render(wall.render((now - lastFrame) / 1000))
+    // The first frame's time can be from just before the page was ready.
+    renderer.render(wall.render(Math.max(0, now - lastFrame) / 1000))
     lastFrame = now
     if (eve) showEveClock()
 
