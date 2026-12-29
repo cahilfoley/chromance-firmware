@@ -61,15 +61,20 @@ void NewYearCountdown::start(Stage& stage) {
 
 /// Keep time with the clock. Between its corrections, count frames: then the picture moves evenly, and a small correction
 /// just before or after midnight can't make it happen twice.
-void NewYearCountdown::followClock(float secondsOfDay, float dt) {
+void NewYearCountdown::followClock(const Stage& stage, float dt) {
   constexpr float kDay = static_cast<float>(kDaySeconds);
   constexpr float kBigError = 1.5f;
   constexpr float kCorrection = 0.05f;  // at most this much faster or slower
 
+  const float secondsOfDay = stage.secondsOfDay;
   const float real = secondsOfDay > 0.5f * kDay ? secondsOfDay - kDay : secondsOfDay;
   const bool isNight = secondsOfDay >= 0.0f && real >= -kCountdown - kBigError && real < 2.0f * kShow;
   const bool begins = time_ > 1e8f;
   time_ += dt;
+  if (stage.onDemand) {
+    if (begins) time_ = -static_cast<float>(kOnDemandLeadSeconds);
+    return;
+  }
   if (isNight && (begins || !rehearsing_)) {
     rehearsing_ = false;
     const float error = real - time_;
@@ -138,7 +143,7 @@ void NewYearCountdown::glitter(Stage& stage, Frame& frame, float dt, float perSe
 }
 
 void NewYearCountdown::render(Stage& stage, Frame& frame, float dt) {
-  followClock(stage.secondsOfDay, dt);
+  followClock(stage, dt);
 
   if (time_ < 0.0f) {
     drawGlass(stage, frame, dt);

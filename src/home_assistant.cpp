@@ -25,7 +25,7 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   light_.setName("Light");
   light_.setCurrentState(show_.scene().enabled);
   light_.setCurrentBrightness(show_.scene().brightness);
-  light_.onStateCommand([](bool on, HALight*) { instance_->show_.setEnabled(on); });
+  light_.onStateCommand([](bool on, HALight*) { instance_->show_.setEnabled(on, millis()); });
   light_.onBrightnessCommand([](uint8_t brightness, HALight*) {
     instance_->show_.setBrightness(brightness);
     instance_->hasSetBrightness_ = true;
@@ -38,6 +38,10 @@ void HomeAssistant::begin(const MqttSettings& settings) {
 
   animation_.setName("Animation");
   animation_.onCommand([](chromance::AnimationId id) { instance_->show_.choose(id, millis()); });
+
+  play_.setName("Play light show");
+  play_.setIcon("mdi:firework");
+  play_.onCommand([](HAButton*) { instance_->show_.perform(millis()); });
 
   frameRate_.setName("Frame rate");
   frameRate_.setIcon("mdi:speedometer");

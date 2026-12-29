@@ -55,6 +55,10 @@ animation calls it off. The countdown is in `animations/new_year_countdown.h` an
 simulator, add `?eve=-15` to its address (seconds after midnight), or run
 `bun run snapshot eve --clock 23:59:49 --every 1`.
 
+To show the wall off at any other time, press "Play light show" in Home Assistant. It plays the last ten seconds of the
+countdown and the whole show once, just over three minutes, and then the wall goes back to what it was doing, or off.
+Pressing it again starts over. Choosing an animation or switching the light off ends it.
+
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 

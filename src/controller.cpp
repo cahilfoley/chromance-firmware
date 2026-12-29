@@ -30,7 +30,7 @@ void sleepUntilMorning(Show& show, Connectivity& connectivity, int minutes) {
   const int seconds = constrain(minutes * 60, 30, 60 * 60);
   Serial.printf("[Power] Sleeping for %d seconds\n", seconds);
 
-  show.setEnabled(false);
+  show.setEnabled(false, millis());
   scene_link::publish(show.scene());
   delay(1000);  // let the render loop fade to black
 

@@ -20,6 +20,8 @@ struct Stage {
   int newYear = 2027;
   /// What people have drawn on their phones. Only LiveDraw uses it.
   Drawing* drawing = nullptr;
+  /// See Scene::onDemand.
+  bool onDemand = false;
 };
 
 /// Base class for everything that can appear on the wall.

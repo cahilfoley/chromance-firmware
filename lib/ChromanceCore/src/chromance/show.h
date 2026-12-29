@@ -15,10 +15,13 @@ struct Scene {
   bool enabled = true;
   /// Changes on every selection, so that choosing the current animation again restarts it.
   uint8_t revision = 0;
+  /// Play the New Year's Eve show now, once, instead of following the clock.
+  bool onDemand = false;
 
   constexpr uint32_t pack() const {
     return static_cast<uint32_t>(animation) | static_cast<uint32_t>(brightness) << 8 |
-           static_cast<uint32_t>(revision) << 16 | static_cast<uint32_t>(enabled) << 24;
+           static_cast<uint32_t>(revision) << 16 | static_cast<uint32_t>(enabled) << 24 |
+           static_cast<uint32_t>(onDemand) << 25;
   }
   static constexpr Scene unpack(uint32_t bits) {
     Scene scene;
@@ -26,6 +29,7 @@ struct Scene {
     scene.brightness = static_cast<uint8_t>(bits >> 8);
     scene.revision = static_cast<uint8_t>(bits >> 16);
     scene.enabled = ((bits >> 24) & 1) != 0;
+    scene.onDemand = ((bits >> 25) & 1) != 0;
     return scene;
   }
 };
@@ -44,7 +48,8 @@ class Show {
   bool autoCycle() const { return autoCycle_; }
   Season season() const { return season_; }
 
-  void setEnabled(bool enabled) { scene_.enabled = enabled; }
+  /// Switch the wall on or off. Off also ends a performance.
+  void setEnabled(bool enabled, uint32_t nowMillis);
   void setBrightness(uint8_t brightness) { scene_.brightness = brightness; }
   void setAutoCycle(bool on) { autoCycle_ = on; }
 
@@ -55,9 +60,16 @@ class Show {
   void chooseNext(uint32_t nowMillis);
 
   /// Someone is drawing. Show it until they finish or stop for a while, then go back to what was on.
-  /// Has no effect during the countdown.
+  /// Has no effect during the countdown or a performance.
   void draw(uint32_t nowMillis);
   void finishDrawing(uint32_t nowMillis);
+
+  /// Play the last seconds of the New Year's Eve countdown and the whole show, once, at any time of year. Switches the wall
+  /// on if need be. Afterwards everything goes back to how it was. Calling this again starts it over; choosing something
+  /// else or switching off ends it. The real countdown always comes first: it cuts a performance short, and can't be
+  /// interrupted.
+  void perform(uint32_t nowMillis);
+  bool performing() const { return performing_; }
 
   /// Swap to the playlist for the time of year.
   void setSeason(Season season, uint32_t nowMillis);
@@ -74,6 +86,7 @@ class Show {
   void show(AnimationId id, uint32_t nowMillis);
   void showFromPlaylist(uint32_t nowMillis);
   void resume(uint32_t nowMillis);
+  bool interrupted() const { return drawing_ || countingDown_ || performing_; }
 
   Scene scene_;
   bool autoCycle_ = true;
@@ -84,7 +97,10 @@ class Show {
   bool drawing_ = false;  ///< Interrupted by draw(). False if LiveDraw was chosen by hand.
   bool countdownDue_ = false;
   bool countingDown_ = false;  ///< Interrupted by followCalendar(). False if it was called off or chosen by hand.
-  AnimationId interrupted_ = AnimationId::StarTwinkle;  ///< By either.
+  bool performing_ = false;    ///< Interrupted by perform().
+  bool wasOff_ = false;        ///< perform() switched the wall on, so it goes off again afterwards.
+  AnimationId interrupted_ = AnimationId::StarTwinkle;  ///< By any of them.
+  uint32_t performedAt_ = 0;
   uint32_t drawnAt_ = 0;
 };
 

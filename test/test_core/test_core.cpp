@@ -903,9 +903,133 @@ void test_countdown_respects_people() {
   // A wall that is off stays off, and one that starts late joins in.
   Eve late(-60);
   TEST_ASSERT_TRUE(late.shown() == AnimationId::NewYearCountdown);
-  late.show.setEnabled(false);
+  late.show.setEnabled(false, late.millis());
   late.runTo(10);
   TEST_ASSERT_FALSE(late.show.scene().enabled);
+}
+
+void test_light_show_on_demand() {
+  constexpr uint32_t kLength = NewYearCountdown::kOnDemandMillis;
+  const auto isPlaying = [](const Show& show) {
+    return show.performing() && show.scene().onDemand && show.scene().enabled &&
+           show.scene().animation == AnimationId::NewYearCountdown;
+  };
+  for (const bool cycle : {true, false}) {
+    for (const bool on : {true, false}) {
+      Show show(200);
+      if (!cycle) show.choose(AnimationId::Rain, 0);
+      show.setEnabled(on, 0);
+      const Scene before = show.scene();
+      show.perform(1000);
+      const uint32_t playing = show.scene().pack();
+      for (uint32_t now = 1000; now < 1000 + kLength; now += 100) {
+        if (now == 50000) show.draw(now);
+        if (now == 60000) show.finishDrawing(now);
+        if (now == 70000) show.setEnabled(true, now);  // as when the brightness is changed
+        if (now == 80000) show.setSeason(Season::Christmas, now), show.setSeason(Season::Everyday, now);
+        show.tick(now);
+        TEST_ASSERT_TRUE(isPlaying(show));
+        TEST_ASSERT_EQUAL_UINT32(playing, show.scene().pack());  // once through, without a break
+      }
+      show.tick(1000 + kLength);
+      TEST_ASSERT_TRUE(show.scene().animation == before.animation);
+      TEST_ASSERT_EQUAL(on, show.scene().enabled);
+      TEST_ASSERT_EQUAL(cycle, show.autoCycle());
+      TEST_ASSERT_EQUAL(200, show.scene().brightness);
+      TEST_ASSERT_FALSE(show.scene().onDemand);
+      show.tick(1000 + kLength + Show::kCycleMillis);
+      TEST_ASSERT_EQUAL(cycle, show.scene().animation != before.animation);  // the cycle carries on
+    }
+  }
+
+  // Pressing it again starts over, and still goes back to what was on at first.
+  Show again(200);
+  again.choose(AnimationId::Rain, 0);
+  again.setEnabled(false, 0);
+  again.perform(0);
+  const uint8_t revision = again.scene().revision;
+  again.perform(100000);
+  TEST_ASSERT_TRUE(revision != again.scene().revision);
+  again.tick(kLength + 50000);
+  TEST_ASSERT_TRUE(isPlaying(again));
+  again.tick(kLength + 100000);
+  TEST_ASSERT_TRUE(again.scene().animation == AnimationId::Rain);
+  TEST_ASSERT_FALSE(again.scene().enabled);
+
+  // Choosing something else ends it, and what was chosen stays, even on a wall that was off.
+  again.perform(0);
+  again.choose(AnimationId::Champagne, 5000);
+  again.tick(kLength + 5000);
+  TEST_ASSERT_TRUE(again.scene().animation == AnimationId::Champagne);
+  TEST_ASSERT_TRUE(again.scene().enabled);
+
+  // So does switching off. Later it comes on with what was there before.
+  again.perform(0);
+  again.setEnabled(false, 5000);
+  TEST_ASSERT_FALSE(again.performing());
+  TEST_ASSERT_FALSE(again.scene().enabled);
+  again.setEnabled(true, 9000);
+  again.tick(kLength + 9000);
+  TEST_ASSERT_TRUE(again.scene().enabled);
+  TEST_ASSERT_TRUE(again.scene().animation == AnimationId::Champagne);
+}
+
+void test_light_show_on_demand_gives_way_to_the_real_one() {
+  for (const bool on : {true, false}) {
+    // Pressed a minute before the countdown is due.
+    Eve eve(-360);
+    eve.show.choose(AnimationId::Rain, eve.millis());
+    eve.show.setEnabled(on, eve.millis());
+    eve.show.perform(eve.millis());
+    eve.runTo(-301);
+    TEST_ASSERT_TRUE(eve.show.performing());
+    eve.runTo(-300);
+    const uint32_t scene = eve.show.scene().pack();
+    while (eve.time < 180) {
+      TEST_ASSERT_TRUE(eve.shown() == AnimationId::NewYearCountdown);
+      TEST_ASSERT_FALSE(eve.show.scene().onDemand);  // by the clock
+      TEST_ASSERT_TRUE(eve.show.scene().enabled);  // someone is watching
+      if (eve.time % 50 == 0) eve.show.perform(eve.millis());  // pressing it now changes nothing
+      TEST_ASSERT_EQUAL_UINT32(scene, eve.show.scene().pack());
+      eve.runTo(eve.time + 1);
+    }
+    TEST_ASSERT_TRUE(eve.shown() == AnimationId::Rain);
+    TEST_ASSERT_EQUAL(on, eve.show.scene().enabled);
+  }
+
+  // And after it, it works as on any other day.
+  Eve after(170);
+  after.runTo(200);
+  after.show.perform(after.millis());
+  TEST_ASSERT_TRUE(after.show.scene().onDemand);
+  after.runTo(200 + 193);
+  TEST_ASSERT_FALSE(after.show.performing());
+}
+
+void test_light_show_on_demand_ignores_the_clock() {
+  const Layout layout;
+  Random random(4);
+  const auto frame = std::make_unique<Frame>();
+  // In the evening, before the clock is set, and in the middle of the real night.
+  for (const float clock : {72000.0f, -1.0f, 86200.0f, 100.0f}) {
+    const auto countdown = std::make_unique<NewYearCountdown>();
+    Stage stage{layout, random};
+    stage.onDemand = true;
+    stage.secondsOfDay = clock;
+    countdown->start(stage);
+    constexpr float kFadeSeconds = 0.5f;
+    const int frames = static_cast<int>((NewYearCountdown::kOnDemandMillis * 0.001f - kFadeSeconds) / 0.01f);
+    for (int i = 0; i <= frames; i++) {
+      countdown->render(stage, *frame, 0.01f);
+      stage.secondsOfDay += clock < 0.0f ? 0.0f : 0.01f;
+      TEST_ASSERT_FLOAT_WITHIN(0.05f, static_cast<float>(i) * 0.01f - 12.0f, countdown->time());
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 180.0f, countdown->time());  // the whole show, and no more
+  }
+  Scene scene;
+  scene.onDemand = true;
+  TEST_ASSERT_TRUE(Scene::unpack(scene.pack()).onDemand);
+  TEST_ASSERT_TRUE(Scene::unpack(scene.pack()).enabled);
 }
 
 void test_countdown_is_only_at_new_year() {
@@ -1110,6 +1234,9 @@ int main() {
   RUN_TEST(test_every_animation_survives_odd_frame_times);
   RUN_TEST(test_countdown_takes_over_and_gives_back);
   RUN_TEST(test_countdown_respects_people);
+  RUN_TEST(test_light_show_on_demand);
+  RUN_TEST(test_light_show_on_demand_gives_way_to_the_real_one);
+  RUN_TEST(test_light_show_on_demand_ignores_the_clock);
   RUN_TEST(test_countdown_is_only_at_new_year);
   RUN_TEST(test_countdown_keeps_time);
   RUN_TEST(test_numerals_show_in_their_own_second);

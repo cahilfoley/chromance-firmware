@@ -22,6 +22,10 @@ class NewYearCountdown : public Animation {
  public:
   static constexpr int kCountdownSeconds = 5 * 60;
   static constexpr int kShowSeconds = static_cast<int>(MidnightShow::kSeconds);
+  /// On demand it starts just before the numerals and plays once, whatever the time is.
+  static constexpr int kOnDemandLeadSeconds = 12;
+  /// How long that takes, with the fade out of the animation before it.
+  static constexpr uint32_t kOnDemandMillis = (kOnDemandLeadSeconds + kShowSeconds) * 1000 + 500;
 
   /// Whether to take over the wall, `seconds` after midnight on a date. `month` is 1 to 12.
   static constexpr bool isDue(int month, int day, int seconds) {
@@ -38,7 +42,7 @@ class NewYearCountdown : public Animation {
  private:
   static constexpr int kDaySeconds = 24 * 60 * 60;
 
-  void followClock(float secondsOfDay, float dt);
+  void followClock(const Stage& stage, float dt);
   void drawGlass(Stage& stage, Frame& frame, float dt);
   void drawNumerals(const Layout& layout, Frame& frame) const;
   void glitter(Stage& stage, Frame& frame, float dt, float perSecond);

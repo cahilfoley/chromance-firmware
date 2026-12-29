@@ -9,17 +9,24 @@ Show::Show(uint8_t brightness, uint32_t nowMillis) {
   showFromPlaylist(nowMillis);
 }
 
+void Show::setEnabled(bool enabled, uint32_t nowMillis) {
+  if (enabled == scene_.enabled) return;  // Home Assistant also says "on" when only the brightness changes
+  scene_.enabled = enabled;
+  wasOff_ = false;
+  if (!performing_) return;
+  performing_ = false;
+  resume(nowMillis);
+}
+
 void Show::choose(AnimationId id, uint32_t nowMillis) {
   autoCycle_ = false;
-  drawing_ = false;
-  countingDown_ = false;
+  drawing_ = countingDown_ = performing_ = wasOff_ = false;
   show(id, nowMillis);
 }
 
 void Show::chooseNext(uint32_t nowMillis) {
-  int next = static_cast<int>(drawing_ || countingDown_ ? interrupted_ : scene_.animation);
-  drawing_ = false;
-  countingDown_ = false;
+  int next = static_cast<int>(interrupted() ? interrupted_ : scene_.animation);
+  drawing_ = countingDown_ = performing_ = wasOff_ = false;
   // An empty drawing and the test pattern would only look broken.
   do {
     next = (next + 1) % kAnimationCount;
@@ -28,7 +35,7 @@ void Show::chooseNext(uint32_t nowMillis) {
 }
 
 void Show::draw(uint32_t nowMillis) {
-  if (countingDown_) return;
+  if (countingDown_ || performing_) return;
   drawnAt_ = nowMillis;
   if (scene_.animation == AnimationId::LiveDraw) return;
   interrupted_ = scene_.animation;
@@ -42,11 +49,25 @@ void Show::finishDrawing(uint32_t nowMillis) {
   resume(nowMillis);
 }
 
+void Show::perform(uint32_t nowMillis) {
+  if (!scene_.enabled) {
+    scene_.enabled = true;
+    wasOff_ = true;
+  }
+  if (countingDown_) return;  // this is the real thing
+  if (!interrupted()) interrupted_ = scene_.animation;
+  drawing_ = false;
+  performing_ = true;
+  performedAt_ = nowMillis;
+  show(AnimationId::NewYearCountdown, nowMillis);
+  scene_.onDemand = true;
+}
+
 void Show::setSeason(Season season, uint32_t nowMillis) {
   if (season == season_) return;
   season_ = season;
   playlistIndex_ = 0;
-  if (autoCycle_ && !drawing_ && !countingDown_) showFromPlaylist(nowMillis);
+  if (autoCycle_ && !interrupted()) showFromPlaylist(nowMillis);
 }
 
 void Show::followCalendar(int month, int day, int secondsOfDay, uint32_t nowMillis) {
@@ -56,8 +77,8 @@ void Show::followCalendar(int month, int day, int secondsOfDay, uint32_t nowMill
   if (due == countdownDue_) return;
   countdownDue_ = due;
   if (due) {
-    if (!drawing_) interrupted_ = scene_.animation;
-    drawing_ = false;
+    if (!interrupted()) interrupted_ = scene_.animation;
+    drawing_ = performing_ = false;
     countingDown_ = true;
     show(AnimationId::NewYearCountdown, nowMillis);
   } else if (countingDown_) {
@@ -69,6 +90,12 @@ void Show::followCalendar(int month, int day, int secondsOfDay, uint32_t nowMill
 
 void Show::tick(uint32_t nowMillis) {
   if (countingDown_) return;
+  if (performing_) {
+    if (nowMillis - performedAt_ < NewYearCountdown::kOnDemandMillis) return;
+    performing_ = false;
+    resume(nowMillis);
+    return;
+  }
   if (drawing_) {
     if (nowMillis - drawnAt_ >= kDrawingMillis) finishDrawing(nowMillis);
     return;
@@ -81,12 +108,15 @@ void Show::tick(uint32_t nowMillis) {
 
 void Show::show(AnimationId id, uint32_t nowMillis) {
   scene_.animation = id;
+  scene_.onDemand = false;
   scene_.revision++;
   changedAt_ = nowMillis;
 }
 
 /// Go back to what was on before an interruption.
 void Show::resume(uint32_t nowMillis) {
+  if (wasOff_) scene_.enabled = false;
+  wasOff_ = false;
   if (autoCycle_) {
     showFromPlaylist(nowMillis);
   } else {
