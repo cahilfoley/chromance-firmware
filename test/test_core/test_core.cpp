@@ -1014,6 +1014,32 @@ void test_midnight_show_parts_are_in_order() {
   }
 }
 
+void test_midnight_show_ends_in_glitter() {
+  // The wall takes a moment to hand over after 00:03:00. Until then the glitter has to thin out, and nothing new may begin.
+  // The year must not come back either, so two walls with different years have to look the same.
+  const auto renderer = std::make_unique<Renderer>(8);
+  const auto other = std::make_unique<Renderer>(8);
+  other->setNewYear(2038);
+  const Scene scene = sceneFor(AnimationId::NewYearCountdown);
+  const auto lightOf = [](const Renderer& wall) {
+    double light = 0.0;
+    for (const Light& p : wall.pixels()) light += p.r + p.g + p.b;
+    return light;
+  };
+  double before = 0.0;
+  for (double time = 175.5; time < 192.0; time += 0.01) {
+    for (Renderer* wall : {renderer.get(), other.get()}) {
+      wall->setTimeOfDay(static_cast<float>(time));
+      wall->render(scene, 0.01f);
+    }
+    const std::string when = std::to_string(time);
+    const double light = lightOf(*renderer);
+    if (time > 178.0 && time < 179.0) before = std::max(before, light);
+    if (time > 179.0 && time < 181.8) TEST_ASSERT_TRUE_MESSAGE(light <= before, when.c_str());
+    if (time > 177.0) TEST_ASSERT_TRUE_MESSAGE(light == lightOf(*other), when.c_str());
+  }
+}
+
 void test_midnight_show_glides() {
   // No LED may jump, at the wall's frame rate, by more than a sixth of its light. Glitter flares up at once, on purpose, so
   // look at what most of the LEDs do.
@@ -1089,6 +1115,7 @@ int main() {
   RUN_TEST(test_numerals_show_in_their_own_second);
   RUN_TEST(test_countdown_is_easy_on_the_power_supply);
   RUN_TEST(test_midnight_show_parts_are_in_order);
+  RUN_TEST(test_midnight_show_ends_in_glitter);
   RUN_TEST(test_midnight_show_glides);
   return UNITY_END();
 }

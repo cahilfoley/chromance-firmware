@@ -506,7 +506,10 @@ MidnightShow::MidnightShow(const Layout& layout) {
 
 float MidnightShow::render(const Layout& layout, Frame& frame, float time, float dt, int year) const {
   constexpr float kEncore = kFinaleStart - kPiecesStart;
-  if (time >= kSeconds) time = kPiecesStart + fract((time - kSeconds) * (1.0f / kEncore)) * kEncore;
+  // The wall needs a moment to hand over to what comes next. Only the last glitter may show until then.
+  constexpr float kEncoreStart = kSeconds + 2.0f;
+  const bool isEncore = time >= kEncoreStart;
+  if (isEncore) time = kPiecesStart + fract((time - kEncoreStart) * (1.0f / kEncore)) * kEncore;
 
   float glitter = 260.0f * smooth((kYearStart - time) * 0.5f);
   if (time < kPiecesStart) {
@@ -524,7 +527,7 @@ float MidnightShow::render(const Layout& layout, Frame& frame, float time, float
   const float since = beats - static_cast<float>(piece) * kPieceBeats;
   const float arrived = smooth(since * (1.0f / kChange));
 
-  if (piece == 0 && arrived < 1.0f) drawOpening(layout, frame, time, year);  // the last digit is still fading
+  if (piece == 0 && arrived < 1.0f && !isEncore) drawOpening(layout, frame, time, year);  // the last digit is still fading
   if (piece > 0 && piece <= kPieceCount && arrived < 1.0f) {
     scene.beats = since + kPieceBeats;
     scene.level = 1.0f - arrived;

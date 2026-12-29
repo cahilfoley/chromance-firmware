@@ -26,8 +26,9 @@ class MidnightShow {
 
   explicit MidnightShow(const Layout& layout);
 
-  /// Draw the moment `time` seconds after midnight. The frame must still hold the previous one, `dt` seconds earlier. After
-  /// kSeconds the pieces come round again. Returns how many specks of glitter should flare up per second.
+  /// Draw the moment `time` seconds after midnight. The frame must still hold the previous one, `dt` seconds earlier. A
+  /// moment after kSeconds the pieces come round again, for someone who is still watching. Returns how many specks of
+  /// glitter should flare up per second.
   float render(const Layout& layout, Frame& frame, float time, float dt, int year) const;
 
  private:
