@@ -9,7 +9,6 @@
 
 #include <Arduino.h>
 #include <chromance/renderer.h>
-#include <sys/time.h>
 
 #include "clock_time.h"
 #include "controller.h"
@@ -57,11 +56,10 @@ void loop() {
   lastFrame = now;
 
   tm local;
-  if (clock_time::read(local)) {
-    timeval precise;
-    gettimeofday(&precise, nullptr);
-    const int whole = (local.tm_hour * 60 + local.tm_min) * 60 + local.tm_sec;
-    renderer().setTimeOfDay(static_cast<float>(whole) + static_cast<float>(precise.tv_usec) * 1e-6f);
+  float secondsOfDay;
+  if (clock_time::read(local, &secondsOfDay)) {
+    renderer().setTimeOfDay(secondsOfDay);
+    renderer().setNewYear(chromance::nearestNewYear(local.tm_year + 1900, local.tm_mon + 1));  // tm counts from 1900 and 0
   }
 
   draw_link::receive(renderer());

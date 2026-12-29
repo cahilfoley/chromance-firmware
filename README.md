@@ -48,6 +48,12 @@ December and 1 January, Australia Day ones from 24 to 28 January, Halloween ones
 everyday ones otherwise. Animations listed in `kCandidates` in `catalog.h` are on trial, and only appear
 when chosen.
 
+On New Year's Eve the wall counts down from 23:55 and celebrates until 00:03, whatever else it was showing, and then goes
+back to that. It has to be switched on already. Choosing another animation calls it off. The timing is in
+`animations/new_year_countdown.h`. To see the night from any moment, use the "Play New Year's Eve from" buttons in the
+simulator, add `?eve=-15` to its address (seconds after midnight), or run
+`bun run snapshot eve --clock 23:59:49 --every 1`.
+
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 

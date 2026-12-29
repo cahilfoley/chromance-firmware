@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <OneButton.h>
 #include <chromance/show.h>
+#include <esp_sntp.h>
 
 #include "clock_time.h"
 #include "config.h"
@@ -20,7 +21,7 @@ namespace {
 
 using chromance::Show;
 
-constexpr unsigned long kClockCheckMillis = 10000;
+constexpr unsigned long kClockCheckMillis = 1000;
 
 bool wokenByButton() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0; }
 
@@ -46,7 +47,7 @@ void followClock(Show& show, Connectivity& connectivity, const HomeAssistant& ho
   if (!clock_time::read(now)) return;
 
   const int minute = now.tm_hour * 60 + now.tm_min;
-  show.setSeason(chromance::seasonOn(now.tm_mon + 1, now.tm_mday), millis());  // tm_mon counts from 0
+  show.followCalendar(now.tm_mon + 1, now.tm_mday, minute * 60 + now.tm_sec, millis());  // tm_mon counts from 0
 
   // With Home Assistant in charge, only replace the cautious night-time brightness used at startup.
   if (!config::kHomeAssistantEnabled || (!appliedOnce && !homeAssistant.hasSetBrightness())) {
@@ -73,7 +74,9 @@ void run(void*) {
 
   button.attachClick([]() { show.chooseNext(millis()); });
   connectivity.begin(wifiSSID, wifiPassword);
-  configTime(config::kUtcOffset, config::kDaylightSavingOffset, config::kNtpServer);
+  sntp_set_sync_interval(config::kClockSyncMillis);
+  configTime(config::kUtcOffset, config::kDaylightSavingOffset, config::kNtpServers[0], config::kNtpServers[1],
+             config::kNtpServers[2]);
   if (config::kHomeAssistantEnabled) {
     homeAssistant.begin({mqttBroker, static_cast<uint16_t>(mqttPort), mqttUsername, mqttPassword});
   }

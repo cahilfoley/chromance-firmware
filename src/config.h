@@ -16,7 +16,8 @@ constexpr char kHostname[] = "chromance-esp32";
 constexpr bool kHomeAssistantEnabled = true;
 
 // Time. The offsets are in seconds.
-constexpr char kNtpServer[] = "pool.ntp.org";
+constexpr const char* kNtpServers[3] = {"pool.ntp.org", "time.cloudflare.com", "time.google.com"};  // tried in turn
+constexpr uint32_t kClockSyncMillis = 60 * 60 * 1000;
 constexpr long kUtcOffset = 8 * 60 * 60;
 constexpr int kDaylightSavingOffset = 0;
 
