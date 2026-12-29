@@ -433,16 +433,32 @@ constexpr Entry kRunningOrder[] = {
 };
 static_assert(std::size(kRunningOrder) == kPieceCount, "kBeat depends on the number of pieces");
 
-/// The first burst, which leaves trails, and the year.
-void drawOpening(const Layout& layout, Frame& frame, float time, int year) {
+/// The first burst, which leaves trails. Then the year, digit by digit, in front of a dim swirl. Every digit sends out a
+/// ring.
+void drawOpening(Scene s, float time) {
   constexpr Color kFirst[] = {kPaleGold, kPink, kSkyBlue, kGold};
   for (int n = 0; n < static_cast<int>(std::size(kFirst)); n++) {
-    drawRing(layout, frame, kHubNode, time - 0.45f * static_cast<float>(n), kFirst[n], 1.0f, Blend::Brighten);
+    drawRing(s.layout, s.frame, kHubNode, time - 0.45f * static_cast<float>(n), kFirst[n], 1.0f, Blend::Brighten);
+  }
+  constexpr float kSwirlStart = kYearStart - 0.9f;  // as the burst fades, so that the wall never goes dark
+  if (time < kSwirlStart) return;
+
+  const float sinceYear = time - kYearStart;
+  const float landed = sinceYear < 0.0f ? 0.0f : fract(sinceYear * (1.0f / kDigitSeconds)) * kDigitSeconds;
+  s.level = smooth(time - kSwirlStart) * smooth((kPiecesStart + 0.4f - time) * 2.5f);
+  s.beats = sinceYear / kBeat;
+  Scene backdrop = s;
+  // It flares up a little as each digit lands.
+  backdrop.level *= 0.3f + 0.12f * smooth(landed * 8.0f) * (1.0f - smooth((landed - 0.15f) * 1.5f));
+  rainbowSwirl(backdrop);
+  for (int i = 0; i < 4; i++) {
+    const float since = sinceYear - static_cast<float>(i) * kDigitSeconds;
+    drawRing(s.layout, s.frame, kHubNode, since, partyColor(i + 2), 0.5f * s.level);
   }
   int place = 1000;
   for (int i = 0; i < 4; i++, place /= 10) {
-    const float level = showing(time - kYearStart - static_cast<float>(i) * kDigitSeconds, kDigitSeconds);
-    if (level > 0.0f) drawNumeral(layout, frame, year / place % 10, partyColor(i) * level);
+    const float level = showing(sinceYear - static_cast<float>(i) * kDigitSeconds, kDigitSeconds);
+    if (level > 0.0f) coverWithNumeral(s.layout, s.frame, s.year / place % 10, partyColor(i), level);
   }
 }
 
@@ -515,23 +531,26 @@ float MidnightShow::render(const Layout& layout, Frame& frame, float time, float
   const bool isEncore = time >= kEncoreStart;
   if (isEncore) time = kPiecesStart + fract((time - kEncoreStart) * (1.0f / kEncore)) * kEncore;
 
-  float glitter = 260.0f * smooth((kYearStart - time) * 0.5f);
-  if (time < kPiecesStart) {
+  Scene scene{layout, frame, cubes_, year, 0.0f, 1.0f};
+  float glitter = std::max(260.0f * smooth((kYearStart - time) * 0.5f), 80.0f * smooth(time - kYearStart));
+  // The first burst leaves trails. From then on everything is painted afresh every time.
+  if (time < kYearStart) {
     frame.fade(dt, 0.12f);
-    drawOpening(layout, frame, time, year);
+  } else {
+    frame.clear();
+  }
+  if (time < kPiecesStart) {
+    drawOpening(scene, time);
     return glitter;
   }
 
-  // From here on everything is painted afresh every time.
-  frame.clear();
-  Scene scene{layout, frame, cubes_, year, 0.0f, 1.0f};
   constexpr float kChange = 0.8f;  // beats for one piece to give way to the next
   const float beats = (time - kPiecesStart) * (1.0f / kBeat);
   const int piece = static_cast<int>(beats * (1.0f / kPieceBeats));
   const float since = beats - static_cast<float>(piece) * kPieceBeats;
   const float arrived = smooth(since * (1.0f / kChange));
 
-  if (piece == 0 && arrived < 1.0f && !isEncore) drawOpening(layout, frame, time, year);  // the last digit is still fading
+  if (piece == 0 && arrived < 1.0f && !isEncore) drawOpening(scene, time);  // the year is still fading
   if (piece > 0 && piece <= kPieceCount && arrived < 1.0f) {
     scene.beats = since + kPieceBeats;
     scene.level = 1.0f - arrived;

@@ -21,17 +21,27 @@ constexpr int8_t kDigits[10][kLongestPath] = {
     {15, 12, 5, 1, 4, 11, 15, 11, 14, 17, 22, 24, 23, kPathEnd},
 };
 
+template <typename Visit>
+void forPath(const Layout& layout, const int8_t* path, Visit visit) {
+  for (; path[1] != kPathEnd; path++) {
+    const Strip& strip = layout.strips[stripBetween(layout, path[0], path[1])];
+    for (int i = 0; i < kLedsPerStrip; i++) visit(strip.ledFromTop(i));
+  }
+}
+
 }  // namespace
 
 void drawPath(const Layout& layout, Frame& frame, const int8_t* path, const Color& color) {
-  for (; path[1] != kPathEnd; path++) {
-    const Strip& strip = layout.strips[stripBetween(layout, path[0], path[1])];
-    for (int i = 0; i < kLedsPerStrip; i++) brighten(frame[strip.ledFromTop(i)], color);
-  }
+  forPath(layout, path, [&](int led) { brighten(frame[led], color); });
 }
 
 void drawNumeral(const Layout& layout, Frame& frame, int numeral, const Color& color) {
   drawPath(layout, frame, kDigits[numeral], color);
+}
+
+void coverWithNumeral(const Layout& layout, Frame& frame, int numeral, const Color& color, float amount) {
+  // The 4 and the 9 go back along a strip and cover it twice. All that does is make it fade in a little sooner.
+  forPath(layout, kDigits[numeral], [&](int led) { frame[led] = mix(frame[led], color, amount); });
 }
 
 }  // namespace chromance

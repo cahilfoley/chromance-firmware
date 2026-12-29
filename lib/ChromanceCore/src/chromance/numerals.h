@@ -23,4 +23,7 @@ void drawPath(const Layout& layout, Frame& frame, const int8_t* path, const Colo
 /// A numeral from 0 to 9, in the middle of the wall.
 void drawNumeral(const Layout& layout, Frame& frame, int numeral, const Color& color);
 
+/// The same, but in front of what is there, which it hides by `amount` from 0 to 1.
+void coverWithNumeral(const Layout& layout, Frame& frame, int numeral, const Color& color, float amount);
+
 }  // namespace chromance
