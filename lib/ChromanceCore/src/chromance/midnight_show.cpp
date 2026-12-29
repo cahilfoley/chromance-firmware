@@ -446,36 +446,40 @@ void drawOpening(const Layout& layout, Frame& frame, float time, int year) {
   }
 }
 
-/// Everything at once: the wall races through the patterns, with rings and cubes on top. Then it holds its breath for one
-/// last burst.
+/// The wall races through the patterns. One thing at a time plays in front of them, so that each moment stays clear: rings,
+/// then cubes, then rings again, and at last ring after ring from the hub. Then it holds its breath for one last burst.
 void drawFinale(Scene s, float time) {
-  static constexpr Piece kMedley[] = {pinwheel, tunnel, tumble, kaleidoscope, rainbowSwirl, arrows, sweeps, chase};
-  constexpr int kMedleyCount = static_cast<int>(std::size(kMedley));
-  constexpr float kFasterBeats = 16.0f;
+  static constexpr Piece kMedley[] = {pinwheel, tunnel, tumble, kaleidoscope, rainbowSwirl, arrows, chase, helix, pinwheel};
+  constexpr int kLastPattern = static_cast<int>(std::size(kMedley)) - 1;
+  constexpr float kPatternBeats = 4.0f;
+  constexpr float kCubesStart = 16.0f;
+  constexpr float kRingsStart = 24.0f;
+  constexpr float kHubStart = 32.0f;
   const float beats = (time - kFinaleStart) / kBeat;
   const float level = glide(beats) * glide((kLastBurst - 0.6f - time) * 3.0f);
   if (level > 0.0f) {
-    // Four patterns for four beats each, and then a new one every two beats.
-    const bool fast = beats >= kFasterBeats;
-    const float length = fast ? 2.0f : 4.0f;
-    const float since = fast ? beats - kFasterBeats : beats;
-    const int n = static_cast<int>(since / length) + (fast ? 4 : 0);
-    const float inPiece = since - static_cast<float>(n - (fast ? 4 : 0)) * length;
-    const float arrived = n == 0 ? 1.0f : smooth(inPiece * 3.0f);
+    const int n = std::min(static_cast<int>(beats / kPatternBeats), kLastPattern);
+    const float arrived = n == 0 ? 1.0f : smooth((beats - static_cast<float>(n) * kPatternBeats) * 1.5f);
+    // The patterns step back for what plays in front.
+    const float behind = level * lerp(0.8f, 0.3f, smooth((beats - kCubesStart) * 0.5f));
     const auto draw = [&](int which, float shine) {
       s.beats = beats * 1.4f;  // everything runs faster than before
-      s.level = 0.8f * level * shine;
-      if (shine > 0.0f) kMedley[which % kMedleyCount](s);
+      s.level = behind * shine;
+      if (shine > 0.0f) kMedley[which](s);
     };
     if (arrived < 1.0f) draw(n - 1, 1.0f - arrived);
     draw(n, arrived);
 
-    s.level = level;
-    drawVolleys(s.layout, s.frame, beats * kBeat, 2.0f * kBeat, level, (kFasterBeats - 1.0f) * kBeat);
-    if (beats >= kFasterBeats) {
-      s.beats = beats - kFasterBeats;
-      popCubes(s);
-      drawVolleys(s.layout, s.frame, s.beats * kBeat, kBeat, level);
+    drawVolleys(s.layout, s.frame, beats * kBeat, 2.0f * kBeat, level, (kCubesStart - 2.5f) * kBeat);
+    if (beats >= kCubesStart) {
+      s.beats = beats - kCubesStart;
+      s.level = level * smooth(kRingsStart + 0.5f - beats);
+      if (s.level > 0.0f) popCubes(s);
+    }
+    drawVolleys(s.layout, s.frame, (beats - kRingsStart) * kBeat, 2.0f * kBeat, level,
+                (kHubStart - kRingsStart - 1.5f) * kBeat);
+    for (int ring = 0; ring < 8; ring++) {
+      drawRing(s.layout, s.frame, kHubNode, (beats - kHubStart - static_cast<float>(ring)) * kBeat, partyColor(ring), level);
     }
   }
 
@@ -541,9 +545,10 @@ float MidnightShow::render(const Layout& layout, Frame& frame, float time, float
   }
   if (time >= kFinaleStart) {
     drawFinale(scene, time);
-    // It snows gold, thicker and thicker, and thins out until the wall goes back to what was on.
+    // It snows gold, thickest after the last burst, and thins out until the wall goes back to what was on.
     const float thick = time < kLastBurst ? 1.0f - smooth((time - kLastBurst + 0.6f) * 3.0f) : 1.6f;
-    glitter = lerp(200.0f, 700.0f, smooth((time - kFinaleStart) * 0.05f)) * thick * smooth((kSeconds + 1.0f - time) * 0.16f);
+    const float most = time < kLastBurst ? 350.0f : 700.0f;
+    glitter = lerp(200.0f, most, smooth((time - kFinaleStart) * 0.05f)) * thick * smooth((kSeconds + 1.0f - time) * 0.16f);
   }
   return glitter;
 }
