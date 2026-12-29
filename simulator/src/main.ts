@@ -24,7 +24,8 @@ const EVE_MOMENTS: [string, number][] = [
   ['11:57 pm, filling up', -180],
   ['11:58:50 pm, last minute', -70],
   ['11:59:45 pm, last seconds', -15],
-  ['12:02:20 am, finale', 140],
+  ['12:00:08 am, the show', 8],
+  ['12:02:28 am, finale', 148],
   ['12:02:50 am, what comes after', 170],
 ]
 

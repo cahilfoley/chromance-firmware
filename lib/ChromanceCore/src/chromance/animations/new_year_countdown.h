@@ -1,9 +1,8 @@
 #pragma once
 
-#include <optional>
-
 #include "chromance/animation.h"
 #include "chromance/animations/celebration_animations.h"
+#include "chromance/cubes.h"
 
 namespace chromance {
 
@@ -12,8 +11,8 @@ namespace chromance {
 ///  - From 23:55 the wall fills with champagne. It is full ten seconds before midnight. In the last minute it glows with
 ///    every second.
 ///  - Numerals count the last ten seconds, each drawn along the strips.
-///  - At midnight rings of light burst from the hub, the new year appears digit by digit, and fireworks take over until a
-///    finale just before 00:03.
+///  - At midnight rings of light burst from the hub and the new year appears digit by digit. Then set pieces follow each
+///    other: volleys of rings, pinwheels, popping cubes and rising waves. The finale has all of them at once.
 ///
 /// It is one animation, because changing to another takes half a second of fading, and midnight can't wait. Everything
 /// follows the time of day, so it is right however late it starts. Chosen by hand at any other time, it rehearses: the last
@@ -41,15 +40,16 @@ class NewYearCountdown : public Animation {
   void followClock(float secondsOfDay, float dt);
   void drawGlass(Stage& stage, Frame& frame, float dt);
   void drawNumerals(const Layout& layout, Frame& frame) const;
-  void drawYear(const Layout& layout, Frame& frame, int year) const;
-  void drawRing(const Layout& layout, Frame& frame, int centre, float age, const Color& color) const;
-  void drawFinale(const Layout& layout, Frame& frame) const;
+  void drawOpening(Stage& stage, Frame& frame, float time) const;
+  void drawSetPieces(const Layout& layout, Frame& frame, float time) const;
+  void drawFinale(const Layout& layout, Frame& frame, float time) const;
+  void drawCubes(const Layout& layout, Frame& frame, float age, float every, float level) const;
   void glitter(Stage& stage, Frame& frame, float dt, float perSecond);
 
   float time_ = 0.0f;
   bool rehearsing_ = false;
   Champagne champagne_;
-  std::optional<Fireworks> fireworks_;  ///< Made when they begin. In place, because it is too big for the ESP32's stack.
+  std::array<CubeShape, 8> cubes_;
   std::array<float, kLedCount> glitter_{};
 };
 

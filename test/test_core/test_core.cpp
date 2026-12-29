@@ -977,19 +977,45 @@ void test_countdown_is_easy_on_the_power_supply() {
   const auto renderer = std::make_unique<Renderer>(8);
   const Scene scene = sceneFor(AnimationId::NewYearCountdown);
   float highest = 0.0f;
+  float sum = 0.0f;  // of the show
+  int count = 0;
   int darkFrames = 0;
   int longestDark = 0;
   for (double time = -300.0; time < 180.0; time += 0.01) {
     renderer->setTimeOfDay(secondsOfDayAt(time));
     renderer->render(scene, 0.01f);
-    float sum = 0.0f;
-    for (const Light& p : renderer->pixels()) sum += static_cast<float>(p.r) + static_cast<float>(p.g) + static_cast<float>(p.b);
-    highest = std::max(highest, sum * kAmpsPerLight);
+    float light = 0.0f;
+    for (const Light& p : renderer->pixels()) light += static_cast<float>(p.r) + static_cast<float>(p.g) + static_cast<float>(p.b);
+    highest = std::max(highest, light * kAmpsPerLight);
+    if (time >= 0.0) {
+      sum += light * kAmpsPerLight;
+      count++;
+    }
     darkFrames = isDark(*renderer) ? darkFrames + 1 : 0;
     if (time > -299.0) longestDark = std::max(longestDark, darkFrames);
   }
   TEST_ASSERT_TRUE_MESSAGE(highest < 9.0f, std::to_string(highest).c_str());
+  TEST_ASSERT_TRUE_MESSAGE(sum / static_cast<float>(count) < 7.0f, std::to_string(sum / static_cast<float>(count)).c_str());
   TEST_ASSERT_LESS_THAN(150, longestDark);  // hundredths of a second
+}
+
+void test_midnight_show_glides() {
+  // No LED may jump, at the wall's frame rate, by more than a sixth of its light. Glitter flares up at once, on purpose, so
+  // look at what most of the LEDs do.
+  const auto renderer = std::make_unique<Renderer>(8);
+  const Scene scene = sceneFor(AnimationId::NewYearCountdown);
+  auto last = renderer->pixels();
+  for (double time = -2.0; time < 180.0; time += 0.002) {
+    renderer->setTimeOfDay(secondsOfDayAt(time));
+    renderer->render(scene, 0.002f);
+    int jumps = 0;
+    for (int i = 0; i < kLedCount; i++) {
+      const Light& p = renderer->pixels()[i];
+      jumps += std::abs(p.r - last[i].r) > 10900 || std::abs(p.g - last[i].g) > 10900 || std::abs(p.b - last[i].b) > 10900;
+    }
+    if (time > -1.0) TEST_ASSERT_LESS_THAN_MESSAGE(8, jumps, std::to_string(time).c_str());
+    last = renderer->pixels();
+  }
 }
 
 int main() {
@@ -1047,5 +1073,6 @@ int main() {
   RUN_TEST(test_countdown_keeps_time);
   RUN_TEST(test_numerals_show_in_their_own_second);
   RUN_TEST(test_countdown_is_easy_on_the_power_supply);
+  RUN_TEST(test_midnight_show_glides);
   return UNITY_END();
 }
