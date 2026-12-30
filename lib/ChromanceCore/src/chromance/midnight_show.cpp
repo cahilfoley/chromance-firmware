@@ -20,6 +20,8 @@ constexpr int kPieceCount = 17;
 constexpr float kPieceBeats = 16.0f;
 constexpr float kFinaleStart = 150.0f;
 constexpr float kBeat = (kFinaleStart - kPiecesStart) / (kPieceBeats * static_cast<float>(kPieceCount));  // 0.52 s
+static_assert(kBeat > MidnightShow::kBeatSeconds - 0.01f && kBeat < MidnightShow::kBeatSeconds + 0.01f);
+constexpr float kChange = 0.8f;  // beats for one piece to give way to the next
 constexpr float kLastBurst = 171.5f;
 constexpr float kRingSeconds = 1.6f;
 
@@ -218,12 +220,11 @@ void sweeps(const Scene& s) {
 }
 
 void pinwheel(const Scene& s) {
-  drawPinwheel(s.layout, s.frame, s.beats * 0.083f, 1.6f, s.beats * 0.125f, s.level * (0.6f + 0.4f * hit(s.beats)));
+  drawPinwheel(s.layout, s.frame, s.beats * (1.0f / 12.0f), 1.6f, s.beats * 0.125f, s.level * (0.6f + 0.4f * hit(s.beats)));
 }
 
 /// The strips point three ways, which are the three edges of every cube. They take turns, so the cubes seem to tumble.
-void tumble(const Scene& s) {
-  const float beats = s.beats < 8.0f ? s.beats : 8.0f + (s.beats - 8.0f) * 1.5f;  // picks up speed half way
+void drawTumble(const Scene& s, float beats) {
   const int n = static_cast<int>(beats);
   const float t = smooth(fract(beats) * 4.0f);
   for (const Strip& strip : s.layout.strips) {
@@ -235,10 +236,14 @@ void tumble(const Scene& s) {
   }
 }
 
+/// Picks up speed half way.
+void tumble(const Scene& s) { drawTumble(s, s.beats < 8.0f ? s.beats : 8.0f + (s.beats - 8.0f) * 1.5f); }
+void steadyTumble(const Scene& s) { drawTumble(s, s.beats); }
+
 /// Hexagons rush in towards the hub, as if flying down a tunnel.
-void tunnel(const Scene& s) {
+void drawTunnel(const Scene& s, float beats) {
   constexpr float kColors = static_cast<float>(std::size(palette::kNewYear));
-  const float flown = fract((s.beats + 0.02f * s.beats * s.beats) * 0.8f / kColors) * kColors;
+  const float flown = fract(beats * 0.8f / kColors) * kColors;
   for (int i = 0; i < kLedCount; i++) {
     const Point p = s.layout.leds[i].position;
     const float across = 0.5f * p.x;
@@ -251,6 +256,10 @@ void tunnel(const Scene& s) {
     if (shape > 0.0f) brighten(s.frame[i], partyColor(ring) * (shape * s.level));
   }
 }
+
+/// Faster and faster.
+void tunnel(const Scene& s) { drawTunnel(s, s.beats + 0.02f * s.beats * s.beats); }
+void steadyTunnel(const Scene& s) { drawTunnel(s, s.beats); }
 
 /// A heart, a star, a glass and a butterfly, drawn in one go and then beating.
 void pictures(const Scene& s) {
@@ -433,6 +442,22 @@ constexpr Entry kRunningOrder[] = {
 };
 static_assert(std::size(kRunningOrder) == kPieceCount, "kBeat depends on the number of pieces");
 
+struct Loop {
+  Piece draw;
+  float glitter;
+  float beats;
+  bool seamless;  ///< After so many beats everything is back where it was. The others have to fade into the next round.
+};
+/// Indexed by Pattern.
+constexpr Loop kLoops[] = {
+    {rainbowSwirl, 0.0f, 100.0f, true}, {kaleidoscope, 0.0f, 24.0f, true},   {helix, 0.0f, 24.0f, true},
+    {steadyTunnel, 0.0f, 30.0f, true},  {volleys, 160.0f, 36.0f, false},     {chase, 60.0f, 24.0f, true},
+    {popCubes, 160.0f, 48.0f, false},   {sweeps, 60.0f, 36.0f, false},       {pinwheel, 160.0f, 48.0f, true},
+    {steadyTumble, 0.0f, 36.0f, true},  {pictures, 0.0f, 16.0f, false},      {arrows, 60.0f, 12.0f, true},
+    {equaliser, 0.0f, 64.0f, false},    {searchlights, 160.0f, 16.0f, false}, {cubesAndRings, 160.0f, 48.0f, false},
+};
+static_assert(std::size(kLoops) == static_cast<size_t>(Pattern::Count), "A pattern is missing its loop");
+
 /// The first burst, which leaves trails. Then the year, digit by digit, in front of a dim swirl. Every digit sends out a
 /// ring.
 void drawOpening(Scene s, float time) {
@@ -524,6 +549,24 @@ MidnightShow::MidnightShow(const Layout& layout) {
   for (size_t i = 0; i < cubes_.size(); i++) cubes_[i] = cubeAt(layout, layout.cubeCorners[i]);
 }
 
+float MidnightShow::loopBeats(Pattern pattern) { return kLoops[static_cast<int>(pattern)].beats; }
+
+float MidnightShow::renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again) const {
+  const Loop& loop = kLoops[static_cast<int>(pattern)];
+  frame.clear();
+  Scene scene{layout, frame, cubes_, 0, beats, 1.0f};
+  if (again && !loop.seamless && beats < kChange) {
+    const float arrived = smooth(beats * (1.0f / kChange));
+    scene.beats = beats + loop.beats;
+    scene.level = 1.0f - arrived;
+    loop.draw(scene);
+    scene.beats = beats;
+    scene.level = arrived;
+  }
+  loop.draw(scene);
+  return loop.glitter;
+}
+
 float MidnightShow::render(const Layout& layout, Frame& frame, float time, float dt, int year) const {
   constexpr float kEncore = kFinaleStart - kPiecesStart;
   // The wall needs a moment to hand over to what comes next. Only the last glitter may show until then.
@@ -544,7 +587,6 @@ float MidnightShow::render(const Layout& layout, Frame& frame, float time, float
     return glitter;
   }
 
-  constexpr float kChange = 0.8f;  // beats for one piece to give way to the next
   const float beats = (time - kPiecesStart) * (1.0f / kBeat);
   const int piece = static_cast<int>(beats * (1.0f / kPieceBeats));
   const float since = beats - static_cast<float>(piece) * kPieceBeats;

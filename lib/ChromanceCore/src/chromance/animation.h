@@ -22,6 +22,8 @@ struct Stage {
   Drawing* drawing = nullptr;
   /// See Scene::onDemand.
   bool onDemand = false;
+  /// See Scene::party.
+  bool party = false;
 };
 
 /// Base class for everything that can appear on the wall.

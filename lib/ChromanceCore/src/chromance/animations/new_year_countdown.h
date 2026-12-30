@@ -4,6 +4,7 @@
 
 #include "chromance/animation.h"
 #include "chromance/animations/celebration_animations.h"
+#include "chromance/glitter.h"
 #include "chromance/midnight_show.h"
 
 namespace chromance {
@@ -45,13 +46,12 @@ class NewYearCountdown : public Animation {
   void followClock(const Stage& stage, float dt);
   void drawGlass(Stage& stage, Frame& frame, float dt);
   void drawNumerals(const Layout& layout, Frame& frame) const;
-  void glitter(Stage& stage, Frame& frame, float dt, float perSecond);
 
   float time_ = 0.0f;
   bool rehearsing_ = false;
   Champagne champagne_;
   std::optional<MidnightShow> show_;  ///< Always there after start().
-  std::array<float, kLedCount> glitter_{};
+  Glitter glitter_;
 };
 
 }  // namespace chromance

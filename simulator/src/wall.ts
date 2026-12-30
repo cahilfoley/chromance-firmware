@@ -14,6 +14,7 @@ interface Exports {
   setTimeOfDay(seconds: number): void
   setNewYear(year: number): void
   playEve(seconds: number): void
+  playParty(): void
   eveTime(): number
   shownAnimation(): number
   showPartCount(): number
@@ -33,7 +34,7 @@ export interface Point {
 }
 
 /** In the order the WASM module numbers them. */
-const GROUPS = ['everyday', 'christmas', 'australia', 'trial', 'newYear', 'halloween'] as const
+const GROUPS = ['everyday', 'christmas', 'australia', 'trial', 'newYear', 'halloween', 'party'] as const
 export type Group = (typeof GROUPS)[number]
 
 export interface AnimationInfo {
@@ -116,6 +117,11 @@ export class Wall {
    */
   playEve(seconds: number): void {
     this.wasm.playEve(seconds)
+  }
+
+  /** Switch party mode on. The wall works through the party playlist. Choosing an animation ends it. */
+  playParty(): void {
+    this.wasm.playParty()
   }
 
   /** How far New Year's Eve has got, in seconds after midnight. */

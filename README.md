@@ -59,6 +59,12 @@ To show the wall off at any other time, press "Play light show" in Home Assistan
 countdown and the whole show once, just over three minutes, and then the wall goes back to what it was doing, or off.
 Pressing it again starts over. Choosing an animation or switching the light off ends it.
 
+For guests there is a "Party mode" switch in Home Assistant. It swaps the cycle for a livelier playlist
+(`kPartyPlaylist` in `catalog.h`) that changes every 16 seconds. It switches the wall on if need be, and ends when it or
+the light is switched off, or when someone chooses an animation. The wall's button skips to the next one. Most of it
+consists of pieces from the midnight show (`animations/show_pattern.h`). Four calmer ones also appear in the everyday
+cycle, at half speed or less. The simulator plays the playlist too, or add `?party=on` to its address.
+
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 

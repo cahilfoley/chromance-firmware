@@ -43,6 +43,22 @@ struct Eve {
 };
 std::optional<Eve> eve;
 
+/// Stands in for the wall's controller while party mode is on.
+struct Party {
+  Show show{255};
+  double time = 0.0;
+
+  Party() { show.setParty(true, 0); }
+  const Scene& advance(double dt) {
+    time += dt;
+    show.tick(static_cast<uint32_t>(time * 1000.0));
+    return show.scene();
+  }
+};
+std::optional<Party> party;
+
+const Scene& shownScene() { return eve ? eve->show.scene() : (party ? party->show.scene() : scene); }
+
 std::array<Light, kLedCount> average;
 
 }  // namespace
@@ -55,7 +71,7 @@ EXPORT(animationCount) int animationCount() { return kAnimationCount; }
 EXPORT(animationNamePointer) const char* animationNamePointer(int index) { return kAnimationNames[index]; }
 
 /// Which list an animation belongs in: 0 everyday, 1 Christmas, 2 Australia Day, 3 on trial, 4 New Year,
-/// 5 Halloween.
+/// 5 Halloween, 6 party mode.
 EXPORT(animationGroup) int animationGroup(int index) {
   const auto isIn = [index](const auto& list) {
     return std::any_of(std::begin(list), std::end(list), [index](AnimationId id) { return static_cast<int>(id) == index; });
@@ -65,7 +81,8 @@ EXPORT(animationGroup) int animationGroup(int index) {
   if (isIn(kAustraliaPlaylist)) return 2;
   if (isIn(kCandidates)) return 3;
   if (isIn(kNewYearPlaylist) || index == static_cast<int>(AnimationId::NewYearCountdown)) return 4;
-  return isIn(kHalloweenPlaylist) ? 5 : 0;
+  if (isIn(kHalloweenPlaylist)) return 5;
+  return isIn(kPartyPlaylist) ? 6 : 0;
 }
 
 /// LED positions, in strip lengths from the hub. y points down.
@@ -86,13 +103,22 @@ EXPORT(reset) void reset(uint32_t seed) {
   instance.emplace(seed);
   scene = Scene{};
   eve.reset();
+  party.reset();
 }
 
 EXPORT(choose) void choose(int index) {
-  if (eve) scene = eve->show.scene();  // so that the revision goes on from there
+  scene = shownScene();  // so that the revision goes on from there
+  scene.party = false;
   eve.reset();
+  party.reset();
   scene.animation = static_cast<AnimationId>(index);
   scene.revision++;
+}
+
+/// Switch party mode on, and let the wall work through its playlist.
+EXPORT(playParty) void playParty() {
+  reset(1);
+  party.emplace();
 }
 
 /// Play the night of New Year's Eve from a number of seconds after midnight, negative before it, with the wall deciding for
@@ -104,7 +130,7 @@ EXPORT(playEve) void playEve(double seconds) {
 }
 /// Where it has got to.
 EXPORT(eveTime) double eveTime() { return eve ? eve->time : 0.0; }
-EXPORT(shownAnimation) int shownAnimation() { return static_cast<int>(eve ? eve->show.scene().animation : scene.animation); }
+EXPORT(shownAnimation) int shownAnimation() { return static_cast<int>(shownScene().animation); }
 
 /// The parts of the midnight show, in order.
 EXPORT(showPartCount) int showPartCount() { return MidnightShow::partCount(); }
@@ -127,7 +153,8 @@ EXPORT(render) void render(float dt) {
   scene.brightness = 255;
   for (int step = 0; step < steps; step++) {
     const float stepSeconds = dt / static_cast<float>(steps);
-    renderer().render(eve ? eve->advance(stepSeconds) : scene, stepSeconds);
+    const Scene& now = eve ? eve->advance(stepSeconds) : (party ? party->advance(stepSeconds) : scene);
+    renderer().render(now, stepSeconds);
     for (int i = 0; i < kLedCount; i++) {
       const Light& light = renderer().pixels()[i];
       sum[i * 3] += light.r;

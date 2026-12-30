@@ -3,6 +3,7 @@
 /// The light show that follows midnight on New Year's Eve. NewYearCountdown runs it.
 
 #include <array>
+#include <cstdint>
 
 #include "chromance/cubes.h"
 #include "chromance/frame.h"
@@ -10,11 +11,32 @@
 
 namespace chromance {
 
+/// Pieces of the show that also work on their own, for as long as you like. ShowPattern makes animations of them.
+enum class Pattern : uint8_t {
+  RainbowSwirl,
+  Kaleidoscope,
+  DoubleHelix,
+  HexagonTunnel,
+  RingVolleys,
+  CometChase,
+  PoppingCubes,
+  ColourSweeps,
+  Pinwheel,
+  TumblingCubes,
+  NeonPictures,
+  ClimbingArrows,
+  Equaliser,
+  Searchlights,
+  CubesAndRings,
+  Count,
+};
+
 /// An opening, a running order of short pieces that share one beat, and a finale. Each piece is a function of time alone, so
 /// the show can be picked up from any moment.
 class MidnightShow {
  public:
   static constexpr float kSeconds = 180.0f;
+  static constexpr float kBeatSeconds = 0.52f;  ///< To within a hundredth.
 
   struct Part {
     const char* name;
@@ -30,6 +52,12 @@ class MidnightShow {
   /// moment after kSeconds the pieces come round again, for someone who is still watching. Returns how many specks of
   /// glitter should flare up per second.
   float render(const Layout& layout, Frame& frame, float time, float dt, int year) const;
+
+  /// Draw one piece on its own, `beats` after it began its latest round. After loopBeats() it begins another one. From the
+  /// second round on, set `again`, so that the end of the last one makes way smoothly. Clears the frame first. Returns the
+  /// glitter, as render() does.
+  float renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again) const;
+  static float loopBeats(Pattern pattern);
 
  private:
   std::array<CubeShape, 8> cubes_;

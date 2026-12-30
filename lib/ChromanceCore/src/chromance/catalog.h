@@ -27,6 +27,7 @@
 #include "chromance/animations/murmuration.h"
 #include "chromance/animations/new_year_countdown.h"
 #include "chromance/animations/pulse_animations.h"
+#include "chromance/animations/show_pattern.h"
 #include "chromance/animations/snake.h"
 #include "chromance/animations/twinkle.h"
 #include "chromance/animations/utility_animations.h"
@@ -82,6 +83,21 @@ enum class AnimationId : uint8_t {
   ChristmasCubeThread,
   Murmuration,
   NewYearCountdown,
+  RainbowSwirl,
+  Kaleidoscope,
+  DoubleHelix,
+  HexagonTunnel,
+  RingVolleys,
+  CometChase,
+  PoppingCubes,
+  ColourSweeps,
+  Pinwheel,
+  TumblingCubes,
+  NeonPictures,
+  ClimbingArrows,
+  Equaliser,
+  Searchlights,
+  CubesAndRings,
   LayoutTest,
   Count,
 };
@@ -97,7 +113,11 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Australian Flag", "Aussie Fireworks", "Christmas Cube Zip", "New Year Fireworks", "Champagne", "Cube Swing",
     "Spooky Pulses", "Spider Web",        "Pumpkin Head",     "Kangaroo",
     "Live Draw",
-    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "New Year Countdown", "Layout Test",
+    "Cube Thread",   "Christmas Cube Thread", "Murmuration",   "New Year Countdown",
+    "Rainbow Swirl", "Kaleidoscope", "Double Helix", "Hexagon Tunnel", "Ring Volleys",
+    "Comet Chase", "Popping Cubes", "Colour Sweeps", "Pinwheel", "Tumbling Cubes",
+    "Neon Pictures", "Climbing Arrows", "Equaliser", "Searchlights", "Cubes And Rings",
+    "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
 
@@ -109,9 +129,19 @@ AnimationId findAnimation(const char* name, size_t length);
 /// Automatic cycle for most of the year. Rainbow Wave repeats because each visit shows a different style.
 constexpr AnimationId kEverydayPlaylist[] = {
     AnimationId::StarTwinkle, AnimationId::CubeZip,     AnimationId::RandomPulses, AnimationId::RainbowWave,
-    AnimationId::CubeStack,   AnimationId::CubePulses,  AnimationId::RainbowWave,  AnimationId::CubeThread,
-    AnimationId::StarburstPulses, AnimationId::CubeSpin, AnimationId::RainbowWave, AnimationId::CubeDisco,
-    AnimationId::Murmuration, AnimationId::CubeSwing,
+    AnimationId::CubeStack,   AnimationId::RainbowSwirl, AnimationId::CubePulses, AnimationId::RainbowWave,
+    AnimationId::CubeThread,  AnimationId::Kaleidoscope, AnimationId::StarburstPulses, AnimationId::CubeSpin,
+    AnimationId::RainbowWave, AnimationId::CubeDisco,   AnimationId::DoubleHelix, AnimationId::Murmuration,
+    AnimationId::HexagonTunnel, AnimationId::CubeSwing,
+};
+/// Party mode: too lively for every evening. Each one shows for half as long as usual, and the pieces that are also in the
+/// everyday cycle run at full speed. See Show::setParty().
+constexpr AnimationId kPartyPlaylist[] = {
+    AnimationId::RainbowSwirl,  AnimationId::RingVolleys,  AnimationId::TumblingCubes, AnimationId::ClimbingArrows,
+    AnimationId::PoppingCubes,  AnimationId::HexagonTunnel, AnimationId::NewYearFireworks, AnimationId::CometChase,
+    AnimationId::Kaleidoscope,  AnimationId::Shockwave,    AnimationId::Equaliser,     AnimationId::Pinwheel,
+    AnimationId::CubeDisco,     AnimationId::ColourSweeps, AnimationId::NeonPictures,  AnimationId::DoubleHelix,
+    AnimationId::CubesAndRings, AnimationId::Searchlights,
 };
 /// Automatic cycle during December.
 constexpr AnimationId kChristmasPlaylist[] = {
@@ -161,7 +191,7 @@ class Catalog {
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeThread, Murmuration, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
-               Kangaroo, LiveDraw, NewYearCountdown, LayoutTest>
+               Kangaroo, LiveDraw, NewYearCountdown, ShowPattern, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };

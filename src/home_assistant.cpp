@@ -36,6 +36,11 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   cycle_.setCurrentState(show_.autoCycle());
   cycle_.onCommand([](bool on, HASwitch*) { instance_->show_.setAutoCycle(on); });
 
+  party_.setName("Party mode");
+  party_.setIcon("mdi:party-popper");
+  party_.setCurrentState(show_.party());
+  party_.onCommand([](bool on, HASwitch*) { instance_->show_.setParty(on, millis()); });
+
   animation_.setName("Animation");
   animation_.onCommand([](chromance::AnimationId id) { instance_->show_.choose(id, millis()); });
 
@@ -65,6 +70,7 @@ void HomeAssistant::report() {
   light_.setState(scene.enabled);
   light_.setBrightness(scene.brightness);
   cycle_.setState(show_.autoCycle());
+  party_.setState(show_.party());
   animation_.setState(scene.animation);
   reportFrames();
 }

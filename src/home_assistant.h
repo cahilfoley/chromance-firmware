@@ -13,8 +13,8 @@ struct MqttSettings {
   const char* password;
 };
 
-/// Exposes the show to Home Assistant over MQTT as a light, an animation picker, a cycle switch and a button
-/// that plays the light show.
+/// Exposes the show to Home Assistant over MQTT as a light, an animation picker, switches for the cycle and
+/// party mode, and a button that plays the light show.
 ///
 /// Commands update the Show. loop() then reports whatever the Show says, no matter who changed it, so Home Assistant
 /// can't drift out of step. The library drops values that haven't changed and retries ones that failed to send.
@@ -48,6 +48,7 @@ class HomeAssistant {
   HALight light_{"chromance-light", HALight::BrightnessFeature};
   AnimationSelect animation_{"chromance-animation"};
   HASwitch cycle_{"chromance-cycle"};
+  HASwitch party_{"chromance-party-mode"};
   HAButton play_{"chromance-play-light-show"};
   HASensorNumber frameRate_{"chromance-frame-rate"};
   HASensorNumber slowestFrame_{"chromance-slowest-frame", HANumber::PrecisionP2};

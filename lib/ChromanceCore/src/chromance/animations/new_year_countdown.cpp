@@ -35,22 +35,6 @@ float beat(float time) {
   return smooth(t / 0.08f) * (1.0f - smooth((t - 0.08f) / 0.8f));
 }
 
-/// Keep below what the wall has always used. Cube Stack and Union Jack take 9 to 10 A, and a reset at midnight would be a
-/// pity.
-void limitPower(Frame& frame) {
-  constexpr float kMaxAmps = 8.8f;
-  constexpr float kAmpsPerChannel = 0.02f;
-  float light = 0.0f;
-  for (int i = 0; i < kLedCount; i++) {
-    const Color& c = frame[i];
-    light += c.r * c.r + c.g * c.g + c.b * c.b;
-  }
-  const float amps = light * kAmpsPerChannel;
-  if (amps <= kMaxAmps) return;
-  const float keep = fastSqrt(kMaxAmps / amps);
-  for (int i = 0; i < kLedCount; i++) frame[i] *= keep;
-}
-
 }  // namespace
 
 void NewYearCountdown::start(Stage& stage) {
@@ -128,20 +112,6 @@ void NewYearCountdown::drawNumerals(const Layout& layout, Frame& frame) const {
   }
 }
 
-/// Specks of light that flare up all over and die away.
-void NewYearCountdown::glitter(Stage& stage, Frame& frame, float dt, float perSecond) {
-  const float dim = std::exp2(-dt / 0.16f);
-  for (float& speck : glitter_) speck *= dim;
-  for (float due = perSecond * dt; due > 0.0f; due -= 1.0f) {
-    if (stage.random.between(0.0f, 1.0f) < due) {
-      glitter_[stage.random.below(kLedCount)] = stage.random.between(0.5f, 1.0f);
-    }
-  }
-  for (int i = 0; i < kLedCount; i++) {
-    if (glitter_[i] > 0.02f) brighten(frame[i], kPaleGold * glitter_[i]);
-  }
-}
-
 void NewYearCountdown::render(Stage& stage, Frame& frame, float dt) {
   followClock(stage, dt);
 
@@ -151,7 +121,7 @@ void NewYearCountdown::render(Stage& stage, Frame& frame, float dt) {
     return;
   }
 
-  glitter(stage, frame, dt, show_->render(stage.layout, frame, time_, dt, stage.newYear));
+  glitter_.render(stage.random, frame, dt, show_->render(stage.layout, frame, time_, dt, stage.newYear));
   limitPower(frame);
 }
 

@@ -1183,6 +1183,150 @@ void test_midnight_show_glides() {
   }
 }
 
+void test_party_mode() {
+  for (const bool cycle : {true, false}) {
+    Show show(200);
+    show.tick(Show::kCycleMillis);  // on to the second one
+    if (!cycle) show.choose(AnimationId::Rain, 40000);
+    const AnimationId before = show.scene().animation;
+    show.setParty(true, 50000);
+    for (uint32_t i = 0; i < 2 * std::size(kPartyPlaylist); i++) {
+      const uint32_t now = 50000 + i * Show::kPartyCycleMillis;
+      show.tick(now);
+      if (i == 3) show.setSeason(Season::Christmas, now), show.setSeason(Season::Everyday, now);
+      if (i == 4) show.setParty(true, now), show.setEnabled(true, now);  // said twice
+      show.tick(now + Show::kPartyCycleMillis - 1);
+      TEST_ASSERT_TRUE(show.scene().animation == kPartyPlaylist[i % std::size(kPartyPlaylist)]);
+      TEST_ASSERT_TRUE(show.scene().party);
+      TEST_ASSERT_TRUE(show.autoCycle());
+    }
+    show.setParty(false, 2000000);
+    TEST_ASSERT_EQUAL(cycle, show.autoCycle());
+    TEST_ASSERT_FALSE(show.scene().party);
+    if (!cycle) TEST_ASSERT_TRUE(show.scene().animation == before);
+    if (cycle) TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[0]);  // the season changed twice
+  }
+
+  // It carries on where the cycle was.
+  Show show(200);
+  show.tick(Show::kCycleMillis);
+  show.setParty(true, 31000);
+  show.tick(60000);
+  show.setParty(false, 61000);
+  TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[1]);
+
+  // Switching the light off ends it, and it isn't back the next morning.
+  show.setEnabled(false, 62000);
+  show.setParty(true, 63000);
+  TEST_ASSERT_TRUE(show.scene().enabled);
+  TEST_ASSERT_TRUE(show.scene().animation == kPartyPlaylist[0]);
+  show.setEnabled(false, 70000);
+  TEST_ASSERT_FALSE(show.party());
+  show.setEnabled(true, 80000);
+  TEST_ASSERT_FALSE(show.scene().party);
+  TEST_ASSERT_TRUE(show.scene().animation == kEverydayPlaylist[1]);
+
+  // The button skips, and a choice ends the party.
+  show.setParty(true, 90000);
+  show.chooseNext(91000);
+  TEST_ASSERT_TRUE(show.scene().animation == kPartyPlaylist[1]);
+  TEST_ASSERT_TRUE(show.party());
+  show.choose(AnimationId::Equaliser, 92000);
+  show.tick(92000 + Show::kCycleMillis);
+  TEST_ASSERT_FALSE(show.party());
+  TEST_ASSERT_TRUE(show.scene().animation == AnimationId::Equaliser);
+  TEST_ASSERT_TRUE(Scene::unpack(1u << 26).party);
+}
+
+void test_party_mode_and_interruptions() {
+  constexpr uint32_t kLength = NewYearCountdown::kOnDemandMillis;
+  // A light show plays right through, and leads back to the party.
+  Show show(200);
+  show.setParty(true, 0);
+  show.perform(1000);
+  show.tick(kLength);
+  TEST_ASSERT_TRUE(show.performing());
+  show.tick(1000 + kLength);
+  TEST_ASSERT_TRUE(show.scene().animation == kPartyPlaylist[0]);
+  TEST_ASSERT_TRUE(show.scene().party);
+
+  // A party that begins during a show on a wall that was off waits for the end, and the wall stays on.
+  Show later(200);
+  later.choose(AnimationId::Rain, 0);
+  later.setEnabled(false, 0);
+  later.perform(1000);
+  const uint32_t playing = later.scene().pack();
+  later.setParty(true, 5000);
+  TEST_ASSERT_EQUAL_UINT32(playing, later.scene().pack());
+  later.tick(1000 + kLength);
+  TEST_ASSERT_TRUE(later.scene().enabled);
+  TEST_ASSERT_TRUE(later.scene().animation == kPartyPlaylist[0]);
+  later.setParty(false, 2 * kLength);
+  TEST_ASSERT_TRUE(later.scene().animation == AnimationId::Rain);
+
+  // One that ends during a show doesn't cut it short.
+  later.setParty(true, 0);
+  later.perform(1000);
+  later.setParty(false, 5000);
+  TEST_ASSERT_TRUE(later.performing());
+  later.tick(1000 + kLength);
+  TEST_ASSERT_TRUE(later.scene().animation == AnimationId::Rain);
+
+  // Drawing works, and switching the party on takes over from it.
+  later.draw(0);
+  later.setParty(true, 1000);
+  TEST_ASSERT_TRUE(later.scene().animation == kPartyPlaylist[0]);
+  later.draw(2000);
+  TEST_ASSERT_TRUE(later.scene().animation == AnimationId::LiveDraw);
+  later.finishDrawing(3000);
+  TEST_ASSERT_TRUE(later.scene().party);
+
+  // Midnight comes first, and then the party goes on.
+  Eve eve(-400);
+  eve.show.setParty(true, eve.millis());
+  eve.runTo(-300);
+  const uint32_t scene = eve.show.scene().pack();
+  eve.runTo(179);
+  TEST_ASSERT_TRUE(eve.shown() == AnimationId::NewYearCountdown);
+  TEST_ASSERT_EQUAL_UINT32(scene, eve.show.scene().pack());
+  eve.runTo(180);
+  TEST_ASSERT_TRUE(eve.shown() == kPartyPlaylist[0]);
+  eve.show.setParty(false, eve.millis());
+  TEST_ASSERT_TRUE(eve.shown() == kNewYearPlaylist[0]);
+}
+
+void test_show_patterns_glide_and_loop() {
+  // At the wall's frame rate no LED may jump, also where a round ends and the next begins. Glitter does, on purpose, so
+  // allow for a few. They may not go dark or take too much power either.
+  for (int id = static_cast<int>(AnimationId::RainbowSwirl); id <= static_cast<int>(AnimationId::CubesAndRings); id++) {
+    for (const bool party : {true, false}) {
+      const auto renderer = std::make_unique<Renderer>(8);
+      Scene scene = sceneFor(static_cast<AnimationId>(id));
+      scene.party = party;
+      auto last = renderer->pixels();
+      float highest = 0.0f;
+      int dark = 0;
+      for (int f = 0; f < 60 * 500; f++) {
+        renderer->render(scene, 0.002f);
+        int jumps = 0;
+        float light = 0.0f;
+        for (int i = 0; i < kLedCount; i++) {
+          const Light& p = renderer->pixels()[i];
+          jumps += std::abs(p.r - last[i].r) > 10900 || std::abs(p.g - last[i].g) > 10900 || std::abs(p.b - last[i].b) > 10900;
+          light += static_cast<float>(p.r) + static_cast<float>(p.g) + static_cast<float>(p.b);
+        }
+        const std::string where = std::string(kAnimationNames[id]) + " at " + std::to_string(f * 0.002);
+        TEST_ASSERT_LESS_THAN_MESSAGE(8, jumps, where.c_str());
+        highest = std::max(highest, light * 0.02f / 65535.0f);
+        dark = light > 0.0f ? 0 : dark + 1;
+        if (f > 1000) TEST_ASSERT_LESS_THAN_MESSAGE(250, dark, where.c_str());
+        last = renderer->pixels();
+      }
+      TEST_ASSERT_TRUE_MESSAGE(highest < 9.0f, kAnimationNames[id]);
+    }
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_strips_are_unit_length_and_nodes_agree);
@@ -1244,5 +1388,8 @@ int main() {
   RUN_TEST(test_midnight_show_parts_are_in_order);
   RUN_TEST(test_midnight_show_ends_in_glitter);
   RUN_TEST(test_midnight_show_glides);
+  RUN_TEST(test_party_mode);
+  RUN_TEST(test_party_mode_and_interruptions);
+  RUN_TEST(test_show_patterns_glide_and_loop);
   return UNITY_END();
 }

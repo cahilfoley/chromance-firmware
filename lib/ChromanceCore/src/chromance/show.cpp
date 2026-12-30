@@ -13,20 +13,45 @@ void Show::setEnabled(bool enabled, uint32_t nowMillis) {
   if (enabled == scene_.enabled) return;  // Home Assistant also says "on" when only the brightness changes
   scene_.enabled = enabled;
   wasOff_ = false;
-  if (!performing_) return;
-  performing_ = false;
-  resume(nowMillis);
+  if (performing_) {
+    performing_ = false;
+    resume(nowMillis);
+  }
+  if (!enabled) setParty(false, nowMillis);
 }
 
 void Show::choose(AnimationId id, uint32_t nowMillis) {
-  autoCycle_ = false;
+  autoCycle_ = party_ = false;
   drawing_ = countingDown_ = performing_ = wasOff_ = false;
   show(id, nowMillis);
+}
+
+void Show::setParty(bool on, uint32_t nowMillis) {
+  if (on && !scene_.enabled) scene_.enabled = true;
+  if (on == party_) return;
+  party_ = on;
+  if (on) {
+    wasOff_ = false;  // a performance must not switch the party off
+    drawing_ = false;
+    beforeParty_ = {autoCycle_, playlistIndex_, interrupted() ? interrupted_ : scene_.animation};
+    autoCycle_ = true;
+    playlistIndex_ = 0;
+  } else {
+    autoCycle_ = beforeParty_.autoCycle;
+    playlistIndex_ = beforeParty_.playlistIndex;
+    interrupted_ = beforeParty_.animation;
+  }
+  // The countdown and a performance play on, and lead to the new playlist afterwards.
+  if (!interrupted()) resume(nowMillis);
 }
 
 void Show::chooseNext(uint32_t nowMillis) {
   int next = static_cast<int>(interrupted() ? interrupted_ : scene_.animation);
   drawing_ = countingDown_ = performing_ = wasOff_ = false;
+  if (party_) {
+    playlistIndex_++;
+    return showFromPlaylist(nowMillis);
+  }
   // An empty drawing and the test pattern would only look broken.
   do {
     next = (next + 1) % kAnimationCount;
@@ -66,6 +91,10 @@ void Show::perform(uint32_t nowMillis) {
 void Show::setSeason(Season season, uint32_t nowMillis) {
   if (season == season_) return;
   season_ = season;
+  if (party_) {
+    beforeParty_.playlistIndex = 0;
+    return;
+  }
   playlistIndex_ = 0;
   if (autoCycle_ && !interrupted()) showFromPlaylist(nowMillis);
 }
@@ -101,7 +130,7 @@ void Show::tick(uint32_t nowMillis) {
     return;
   }
   // Unsigned subtraction stays correct when millis() wraps after 49 days.
-  if (!autoCycle_ || nowMillis - changedAt_ < kCycleMillis) return;
+  if (!autoCycle_ || nowMillis - changedAt_ < (party_ ? kPartyCycleMillis : kCycleMillis)) return;
   playlistIndex_++;
   showFromPlaylist(nowMillis);
 }
@@ -109,6 +138,7 @@ void Show::tick(uint32_t nowMillis) {
 void Show::show(AnimationId id, uint32_t nowMillis) {
   scene_.animation = id;
   scene_.onDemand = false;
+  scene_.party = party_;
   scene_.revision++;
   changedAt_ = nowMillis;
 }
@@ -129,6 +159,7 @@ void Show::showFromPlaylist(uint32_t nowMillis) {
     playlistIndex_ %= static_cast<int>(std::size(playlist));
     show(playlist[playlistIndex_], nowMillis);
   };
+  if (party_) return showNext(kPartyPlaylist);
   switch (season_) {
     case Season::Everyday:
       return showNext(kEverydayPlaylist);

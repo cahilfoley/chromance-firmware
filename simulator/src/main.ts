@@ -11,6 +11,7 @@ function element<T extends HTMLElement>(id: string): T {
 /** The groups in the order they are listed. */
 const GROUPS: [Group, string][] = [
   ['trial', 'New: keep it?'],
+  ['party', 'Party mode'],
   ['newYear', 'New Year'],
   ['australia', 'Australia Day'],
   ['halloween', 'Halloween'],
@@ -35,6 +36,20 @@ function clockText(secondsAfterMidnight: number): string {
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
+  rainbowSwirl: 'The whole rainbow, stirred. Twice as fast in party mode.',
+  kaleidoscope: 'Petals of two colours open and close around the centre. Twice as fast in party mode.',
+  doubleHelix: 'Two strands wind around each other. Twice as fast in party mode.',
+  hexagonTunnel: 'Hexagons rush towards the centre, like flying down a tunnel. Much faster in party mode.',
+  ringVolleys: 'Rings race out from two places at once.',
+  cometChase: 'Comets chase each other around the edge while the spokes keep the beat.',
+  poppingCubes: 'Two cubes light up on every beat.',
+  colourSweeps: 'Broad bands of colour cross the wall, each from another side.',
+  tumblingCubes: 'The three sides of every cube take turns, so the cubes seem to tumble.',
+  neonPictures: 'A heart, a star, a glass and a butterfly.',
+  climbingArrows: 'Arrowheads climb the wall.',
+  equaliser: 'Seven columns jump to a beat.',
+  searchlights: 'Three beams swing about from below.',
+  cubesAndRings: 'Popping cubes with rings on top.',
   cubeThread: 'A cube\'s outline unwinds into one long thread and winds itself around another cube.',
   christmasCubeThread: 'Cube Thread in red, green, white and gold.',
   newYearCountdown: 'The last 70 seconds and the midnight show, over and over. On the night it follows the clock.',
@@ -67,6 +82,8 @@ async function start(): Promise<void> {
 
   const ordered: AnimationInfo[] = []
   const buttons = new Map<AnimationInfo, HTMLButtonElement>()
+  const partyButton = document.createElement('button')
+  let party = false
   for (const [group, title] of GROUPS) {
     // Drawing has a page of its own.
     const members = wall.animations.filter((animation) => animation.group === group && animation.key !== 'liveDraw')
@@ -83,6 +100,12 @@ async function start(): Promise<void> {
       grid.append(button)
       buttons.set(animation, button)
       ordered.push(animation)
+    }
+    if (group === 'party') {
+      partyButton.className = 'animation'
+      partyButton.textContent = '▶ Play the party playlist'
+      partyButton.addEventListener('click', playParty)
+      grid.prepend(partyButton)
     }
     const section = document.createElement('section')
     section.className = 'group'
@@ -109,7 +132,8 @@ async function start(): Promise<void> {
 
   function select(animation: AnimationInfo): void {
     current = animation
-    eve = false
+    eve = party = false
+    partyButton.classList.remove('active')
     for (const button of eveButtons.values()) button.classList.remove('active')
     wall.choose(animation)
     element('animationName').textContent = animation.name
@@ -123,22 +147,52 @@ async function start(): Promise<void> {
     const url = new URL(window.location.href)
     url.searchParams.set('animation', animation.key)
     url.searchParams.delete('eve')
+    url.searchParams.delete('party')
     window.history.replaceState({}, '', url)
   }
 
   function playEve(seconds: number): void {
     eve = true
+    party = false
     wall.playEve(seconds)
-    for (const button of buttons.values()) {
-      button.classList.remove('active')
-      button.setAttribute('aria-pressed', 'false')
-    }
+    partyButton.classList.remove('active')
+    clearSelection()
     for (const [other, button] of eveButtons) button.classList.toggle('active', other === seconds)
 
     const url = new URL(window.location.href)
     url.searchParams.set('eve', String(seconds))
     url.searchParams.delete('animation')
+    url.searchParams.delete('party')
     window.history.replaceState({}, '', url)
+  }
+
+  function clearSelection(): void {
+    for (const button of buttons.values()) {
+      button.classList.remove('active')
+      button.setAttribute('aria-pressed', 'false')
+    }
+  }
+
+  function playParty(): void {
+    party = true
+    eve = false
+    wall.playParty()
+    clearSelection()
+    for (const button of eveButtons.values()) button.classList.remove('active')
+    partyButton.classList.add('active')
+
+    const url = new URL(window.location.href)
+    url.searchParams.set('party', 'on')
+    url.searchParams.delete('animation')
+    url.searchParams.delete('eve')
+    window.history.replaceState({}, '', url)
+  }
+
+  function showPartyName(): void {
+    const { name, key } = wall.shown
+    if (element('animationName').textContent === name && element('animationNote').textContent?.startsWith('Party')) return
+    element('animationName').textContent = name
+    element('animationNote').textContent = `Party mode. ${NOTES[key] ?? ''}`
   }
 
   function showEveClock(): void {
@@ -171,6 +225,8 @@ async function start(): Promise<void> {
   const eveStart = parameters.get('eve')
   if (eveStart !== null && Math.abs(Number(eveStart)) <= 12 * 3600) {
     playEve(Number(eveStart))
+  } else if (parameters.has('party')) {
+    playParty()
   } else {
     select(ordered.find((animation) => animation.key === parameters.get('animation')) ?? current)
   }
@@ -184,6 +240,7 @@ async function start(): Promise<void> {
     renderer.render(wall.render(Math.max(0, now - lastFrame) / 1000))
     lastFrame = now
     if (eve) showEveClock()
+    if (party) showPartyName()
 
     frames++
     if (now - framesSince > 1000) {

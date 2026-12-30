@@ -106,6 +106,36 @@ Animation& Catalog::load(AnimationId id) {
         return make<Murmuration>();
       case AnimationId::NewYearCountdown:
         return make<NewYearCountdown>();
+      case AnimationId::RainbowSwirl:
+        return make<ShowPattern>(Pattern::RainbowSwirl, 0.5f);
+      case AnimationId::Kaleidoscope:
+        return make<ShowPattern>(Pattern::Kaleidoscope, 0.5f);
+      case AnimationId::DoubleHelix:
+        return make<ShowPattern>(Pattern::DoubleHelix, 0.5f);
+      case AnimationId::HexagonTunnel:
+        return make<ShowPattern>(Pattern::HexagonTunnel, 0.4f);
+      case AnimationId::RingVolleys:
+        return make<ShowPattern>(Pattern::RingVolleys);
+      case AnimationId::CometChase:
+        return make<ShowPattern>(Pattern::CometChase);
+      case AnimationId::PoppingCubes:
+        return make<ShowPattern>(Pattern::PoppingCubes);
+      case AnimationId::ColourSweeps:
+        return make<ShowPattern>(Pattern::ColourSweeps);
+      case AnimationId::Pinwheel:
+        return make<ShowPattern>(Pattern::Pinwheel);
+      case AnimationId::TumblingCubes:
+        return make<ShowPattern>(Pattern::TumblingCubes);
+      case AnimationId::NeonPictures:
+        return make<ShowPattern>(Pattern::NeonPictures);
+      case AnimationId::ClimbingArrows:
+        return make<ShowPattern>(Pattern::ClimbingArrows);
+      case AnimationId::Equaliser:
+        return make<ShowPattern>(Pattern::Equaliser);
+      case AnimationId::Searchlights:
+        return make<ShowPattern>(Pattern::Searchlights);
+      case AnimationId::CubesAndRings:
+        return make<ShowPattern>(Pattern::CubesAndRings);
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:
