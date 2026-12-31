@@ -56,6 +56,10 @@ animation calls it off. The countdown is in `animations/new_year_countdown.h` an
 simulator, add `?eve=-15` to its address (seconds after midnight), or run
 `bun run snapshot eve --clock 23:59:49 --every 1`.
 
+There is music to go with it, `simulator/public/midnight.mp3`, which the simulator plays along. It starts with a minute of
+silence, and midnight strikes exactly 120 seconds in, so a speaker can be lined up with the clock. After changing the show,
+adapt `simulator/scripts/make-music.py` and run it with `uv run`.
+
 To show the wall off at any other time, press "Play light show" in Home Assistant. It plays the last ten seconds of the
 countdown and the whole show once, just over three minutes, and then the wall goes back to what it was doing, or off.
 Pressing it again starts over. Choosing an animation or switching the light off ends it.

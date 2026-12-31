@@ -39,6 +39,9 @@ function clockText(secondsAfterMidnight: number): string {
   return `${hour % 12 || 12}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)} ${hour < 12 ? 'am' : 'pm'}`
 }
 
+/** When midnight strikes in midnight.mp3, in seconds. It has to match LEAD in make-music.py. */
+const MUSIC_MIDNIGHT = 120
+
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
   rainbowSwirl: 'The whole rainbow, stirred. Twice as fast in party mode.',
@@ -135,6 +138,30 @@ async function start(): Promise<void> {
 
   let current = ordered[0]
 
+  const music = new Audio('./midnight.mp3')
+  music.preload = 'none'
+  let musicChecked = 0
+
+  /** Keep the music in step with the lights. */
+  function followMusic(now: number): void {
+    const time = eve ? timeOfShow() + MUSIC_MIDNIGHT : -1
+    const wanted = element<HTMLInputElement>('sound').checked && time >= 0 && time < 303
+    if (!wanted) {
+      if (!music.paused) music.pause()
+      return
+    }
+    if (now - musicChecked < 500) return
+    musicChecked = now
+    if (Math.abs(music.currentTime - time) > 0.12) music.currentTime = time
+    // Browsers refuse until someone has clicked on the page.
+    if (music.paused) music.play().catch(() => undefined)
+  }
+
+  /** Seconds after midnight, here or in Sydney. */
+  function timeOfShow(): number {
+    return wall.eveTime < -3600 ? wall.eveTime - SYDNEY_MIDNIGHT : wall.eveTime
+  }
+
   function select(animation: AnimationInfo): void {
     current = animation
     eve = party = false
@@ -203,7 +230,7 @@ async function start(): Promise<void> {
   function showEveClock(): void {
     const clock = clockText(wall.eveTime)
     // While the show runs, say which part this is.
-    const time = wall.eveTime < -3600 ? wall.eveTime - SYDNEY_MIDNIGHT : wall.eveTime
+    const time = timeOfShow()
     const isShow = wall.shown.key === 'newYearCountdown' && time >= 0
     const part = isShow ? wall.showParts.filter(({ start }) => start <= time).at(-1) : undefined
     const note = `New Year's Eve: ${part?.name ?? wall.shown.name}`
@@ -246,6 +273,7 @@ async function start(): Promise<void> {
     renderer.render(wall.render(Math.max(0, now - lastFrame) / 1000))
     lastFrame = now
     if (eve) showEveClock()
+    followMusic(now)
     if (party) showPartyName()
 
     frames++
