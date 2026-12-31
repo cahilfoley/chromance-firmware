@@ -138,7 +138,7 @@ async function start(): Promise<void> {
 
   let current = ordered[0]
 
-  const music = new Audio('./midnight.mp3?v=2')
+  const music = new Audio('./midnight.mp3?v=3')
   music.preload = 'none'
   let musicChecked = 0
 

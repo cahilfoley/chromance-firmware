@@ -57,7 +57,8 @@ simulator, add `?eve=-15` to its address (seconds after midnight), or run
 `bun run snapshot eve --clock 23:59:49 --every 1`.
 
 There is music to go with it, `simulator/public/midnight.mp3`, which the simulator plays along. It starts with a minute of
-silence, and midnight strikes exactly 120 seconds in, so a speaker can be lined up with the clock. After changing the show,
+silence, and midnight strikes exactly 120 seconds in, so a speaker can be lined up with the clock. It is a mix of
+"Vengeance", "Bouncer" and "Ai Contact" by [Of Far Different Nature](https://fardifferent.carrd.co), which are CC0. After changing the show,
 adapt `simulator/scripts/make-music.py` and run it with `uv run`.
 
 To show the wall off at any other time, press "Play light show" in Home Assistant. It plays the last ten seconds of the
