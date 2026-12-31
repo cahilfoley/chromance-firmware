@@ -1032,7 +1032,70 @@ void test_light_show_on_demand_ignores_the_clock() {
   TEST_ASSERT_TRUE(Scene::unpack(scene.pack()).enabled);
 }
 
+void test_countdown_also_runs_for_sydney() {
+  constexpr int kSydney = -3 * 3600;
+  Eve eve(kSydney - 400);
+  int shows = 0;
+  for (bool was = false; eve.time < 600; eve.runTo(eve.time + 1)) {
+    const bool is = eve.shown() == AnimationId::NewYearCountdown;
+    const bool expected = (eve.time >= kSydney - 300 && eve.time < kSydney + 180) || (eve.time >= -300 && eve.time < 180);
+    TEST_ASSERT_EQUAL(expected, is);
+    shows += is && !was;
+    was = is;
+  }
+  TEST_ASSERT_EQUAL(2, shows);
+  TEST_ASSERT_TRUE(eve.show.autoCycle());
+
+  // Calling off the first one leaves the second alone.
+  Eve called(kSydney - 200);
+  called.show.choose(AnimationId::Rain, called.millis());
+  called.runTo(kSydney + 10);
+  TEST_ASSERT_TRUE(called.shown() == AnimationId::Rain);
+  called.runTo(-10);
+  TEST_ASSERT_TRUE(called.shown() == AnimationId::NewYearCountdown);
+
+  // A party gives way and comes back.
+  Eve party(kSydney - 400);
+  party.show.setParty(true, party.millis());
+  party.runTo(kSydney);
+  TEST_ASSERT_TRUE(party.shown() == AnimationId::NewYearCountdown);
+  party.runTo(kSydney + 180);
+  TEST_ASSERT_TRUE(party.shown() == kPartyPlaylist[0]);
+
+  // The picture is the same as three hours later, from the champagne to the last glitter.
+  const auto early = std::make_unique<Renderer>(6);
+  const auto late = std::make_unique<Renderer>(6);
+  const Scene scene = sceneFor(AnimationId::NewYearCountdown);
+  const Layout layout;
+  Random random(4);
+  const auto frame = std::make_unique<Frame>();
+  const auto countdown = std::make_unique<NewYearCountdown>();
+  Stage stage{layout, random};
+  stage.secondsOfDay = 75300.0f;
+  countdown->start(stage);
+  for (int i = 0; i < 480 * 50; i++) {
+    const double time = -300.0 + i * 0.02;
+    early->setTimeOfDay(static_cast<float>(75600.0 + time));
+    late->setTimeOfDay(static_cast<float>(time < 0.0 ? 86400.0 + time : time));
+    early->render(scene, 0.02f);
+    late->render(scene, 0.02f);
+    double difference = 0.0;
+    for (int led = 0; led < kLedCount; led++) difference += std::abs(early->pixels()[led].r - late->pixels()[led].r);
+    // From the finale on there is too much glitter, which is random, to compare.
+    if (time < 150.0) TEST_ASSERT_TRUE_MESSAGE(difference / kLedCount < 1500.0, std::to_string(time).c_str());
+    stage.secondsOfDay = static_cast<float>(75600.0 + time);
+    countdown->render(stage, *frame, 0.02f);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, static_cast<float>(time), countdown->time());
+  }
+}
+
 void test_countdown_is_only_at_new_year() {
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 31, 75299));
+  TEST_ASSERT_TRUE(NewYearCountdown::isDue(12, 31, 75300));
+  TEST_ASSERT_TRUE(NewYearCountdown::isDue(12, 31, 75779));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 31, 75780));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 30, 75600));
+  TEST_ASSERT_FALSE(NewYearCountdown::isDue(1, 1, 75600));
   TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 31, 86099));
   TEST_ASSERT_TRUE(NewYearCountdown::isDue(12, 31, 86100));
   TEST_ASSERT_TRUE(NewYearCountdown::isDue(1, 1, 179));
@@ -1382,6 +1445,7 @@ int main() {
   RUN_TEST(test_light_show_on_demand_gives_way_to_the_real_one);
   RUN_TEST(test_light_show_on_demand_ignores_the_clock);
   RUN_TEST(test_countdown_is_only_at_new_year);
+  RUN_TEST(test_countdown_also_runs_for_sydney);
   RUN_TEST(test_countdown_keeps_time);
   RUN_TEST(test_numerals_show_in_their_own_second);
   RUN_TEST(test_countdown_is_easy_on_the_power_supply);

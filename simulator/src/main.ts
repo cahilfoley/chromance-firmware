@@ -19,8 +19,13 @@ const GROUPS: [Group, string][] = [
   ['everyday', 'Everyday'],
 ]
 
+/** Midnight in Sydney, in seconds after midnight in Perth. */
+const SYDNEY_MIDNIGHT = -3 * 3600
+
 /** Places to start watching New Year's Eve before midnight, in seconds after midnight. */
 const EVE_MOMENTS: [string, number][] = [
+  ['Sydney: before it starts', SYDNEY_MIDNIGHT - 315],
+  ['Sydney: last 15 seconds', SYDNEY_MIDNIGHT - 15],
   ['Just before it starts', -315],
   ['Filling up', -180],
   ['Last minute', -70],
@@ -198,8 +203,9 @@ async function start(): Promise<void> {
   function showEveClock(): void {
     const clock = clockText(wall.eveTime)
     // While the show runs, say which part this is.
-    const isShow = wall.shown.key === 'newYearCountdown' && wall.eveTime >= 0
-    const part = isShow ? wall.showParts.filter(({ start }) => start <= wall.eveTime).at(-1) : undefined
+    const time = wall.eveTime < -3600 ? wall.eveTime - SYDNEY_MIDNIGHT : wall.eveTime
+    const isShow = wall.shown.key === 'newYearCountdown' && time >= 0
+    const part = isShow ? wall.showParts.filter(({ start }) => start <= time).at(-1) : undefined
     const note = `New Year's Eve: ${part?.name ?? wall.shown.name}`
     if (element('animationName').textContent !== clock) element('animationName').textContent = clock
     if (element('animationNote').textContent !== note) element('animationNote').textContent = note

@@ -51,7 +51,9 @@ void NewYearCountdown::followClock(const Stage& stage, float dt) {
   constexpr float kCorrection = 0.05f;  // at most this much faster or slower
 
   const float secondsOfDay = stage.secondsOfDay;
-  const float real = secondsOfDay > 0.5f * kDay ? secondsOfDay - kDay : secondsOfDay;
+  const float sinceSydney = secondsOfDay - static_cast<float>(kSydneyMidnight);
+  const bool isSydney = std::fabs(sinceSydney) < 3600.0f;
+  const float real = isSydney ? sinceSydney : (secondsOfDay > 0.5f * kDay ? secondsOfDay - kDay : secondsOfDay);
   const bool isNight = secondsOfDay >= 0.0f && real >= -kCountdown - kBigError && real < 2.0f * kShow;
   const bool begins = time_ > 1e8f;
   time_ += dt;

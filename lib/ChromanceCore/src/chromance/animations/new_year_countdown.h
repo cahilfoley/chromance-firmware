@@ -16,6 +16,8 @@ namespace chromance {
 ///  - Numerals count the last ten seconds, each drawn along the strips.
 ///  - At midnight the show begins. See midnight_show.h.
 ///
+/// All of it also happens three hours earlier, when it is midnight in Sydney, to go with the fireworks on TV.
+///
 /// It is one animation, because changing to another takes half a second of fading, and midnight can't wait. Everything
 /// follows the time of day, so it is right however late it starts. Chosen by hand at any other time, it rehearses: the last
 /// 70 seconds and the show, over and over.
@@ -23,6 +25,8 @@ class NewYearCountdown : public Animation {
  public:
   static constexpr int kCountdownSeconds = 5 * 60;
   static constexpr int kShowSeconds = static_cast<int>(MidnightShow::kSeconds);
+  /// Midnight in Sydney, in seconds after midnight in Perth. Sydney is three hours ahead in summer.
+  static constexpr int kSydneyMidnight = 21 * 60 * 60;
   /// On demand it starts just before the numerals and plays once, whatever the time is.
   static constexpr int kOnDemandLeadSeconds = 12;
   /// How long that takes, with the fade out of the animation before it.
@@ -30,14 +34,15 @@ class NewYearCountdown : public Animation {
 
   /// Whether to take over the wall, `seconds` after midnight on a date. `month` is 1 to 12.
   static constexpr bool isDue(int month, int day, int seconds) {
-    return (month == 12 && day == 31 && seconds >= kDaySeconds - kCountdownSeconds) ||
+    const bool isSydneyDue = seconds >= kSydneyMidnight - kCountdownSeconds && seconds < kSydneyMidnight + kShowSeconds;
+    return (month == 12 && day == 31 && (isSydneyDue || seconds >= kDaySeconds - kCountdownSeconds)) ||
            (month == 1 && day == 1 && seconds < kShowSeconds);
   }
 
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
 
-  /// Seconds after midnight, negative before it.
+  /// Seconds after midnight, here or in Sydney, negative before it.
   float time() const { return time_; }
 
  private:

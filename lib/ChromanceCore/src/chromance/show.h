@@ -86,7 +86,7 @@ class Show {
   void setSeason(Season season, uint32_t nowMillis);
 
   /// Call about once a second, once the time is known. Follows the seasons, and puts the countdown on around midnight on New
-  /// Year's Eve, whatever else is showing. Afterwards the wall goes back to what was on. Choosing something else calls the
+  /// Year's Eve, in Sydney and then here, whatever else is showing. Afterwards the wall goes back to what was on. Choosing something else calls the
   /// countdown off. It doesn't switch the wall on.
   void followCalendar(int month, int day, int secondsOfDay, uint32_t nowMillis);
 
