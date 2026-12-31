@@ -22,7 +22,7 @@ PIECES, FINALE, LAST = 8.6, 150.0, 171.5  # seconds after midnight
 BEAT = (FINALE - PIECES) / (16 * 17)
 rng = np.random.default_rng(2027)
 N = int((LEAD + END) * SR)
-bus = {name: np.zeros((N, 2)) for name in ("drums", "bass", "music", "bells", "fx")}
+bus = {name: np.zeros((N, 2)) for name in ("drums", "bass", "music", "wub", "bells", "fx")}
 kicks = []
 
 hz = lambda note: 440.0 * 2 ** ((note - 69) / 12)
@@ -175,6 +175,32 @@ def sticks(at, gain=0.3, pan=0.35):  # clapsticks
     put("drums", at, (np.sin(2 * np.pi * 1750 * t) + 0.6 * np.sin(2 * np.pi * 2630 * t)) * np.exp(-t * 60), gain, pan)
 
 
+def wub(at, beats, note, rate, gain=0.5, bite=1.0):
+    """The wobble: a fat detuned bass behind a filter that opens `rate` times a beat, driven hard. A clean sub sits below.
+    The growl is louder than the rest, because small speakers have no deep bass."""
+    seconds = beats * BEAT * 0.98
+    t = clock(seconds)
+    f = hz(note)
+    raw = sum(saw(f * d, seconds, k * 0.23) for k, d in enumerate((0.992, 1, 1.009))) + 0.8 * np.sign(np.sin(2 * np.pi * f * 2 * t)) + 0.5 * saw(f * 4.02, seconds)
+    phase = (t / BEAT * rate) % 1.0
+    opened = np.minimum(1, phase * 9) * (1 - phase) ** 1.2  # snaps open and falls shut
+    cuts = np.geomspace(110, 5200 * bite, 7)
+    place = np.clip(opened * 1.25, 0, 1) * 6
+    voice = np.zeros(len(t))
+    for i, cut in enumerate(cuts):
+        ring = band(raw, cut * 0.75, cut * 1.15) * 1.5 if cut > 200 else 0  # the filter whistles a little where it cuts
+        voice += (band(raw, high=cut, order=4) + ring) * np.clip(1 - abs(place - i), 0, 1)
+    voice = np.tanh(voice * 1.7) * (0.25 + 0.75 * np.minimum(1, opened * 2))
+    put("wub", at, (voice * 0.5 + 1.5 * band(voice, 280) + 0.55 * np.sin(2 * np.pi * f * t)) * shape(seconds, 0.004, 0.02), gain)
+
+
+def half_time(at, beats=16, gain=1.0):  # a heavy, slow beat
+    for b in range(beats):
+        if b % 4 == 0: kick(at + b * BEAT, gain); kick(at + (b + 1.5) * BEAT, 0.8 * gain)
+        if b % 4 == 2: put("drums", at + b * BEAT, SNARE, 1.0 * gain); put("drums", at + b * BEAT, CLAP, 0.9 * gain)
+        for q in range(4): put("drums", at + (b + q / 4) * BEAT, HAT, 0.2 + 0.12 * (q == 2), -0.3)
+
+
 def growl(at, seconds, note, rate, gain=0.2):  # a didgeridoo: one low note, with a mouth that opens and closes
     t = clock(seconds)
     raw = saw(hz(note) * 1.0, seconds) + 0.5 * saw(hz(note) * 1.003, seconds, 0.3)
@@ -251,12 +277,12 @@ pad(0, 3.1, [48, 60, 64, 67, 72, 76], 0.15, (7000, 1500), 0.003, 0.4)
 for i, note in enumerate([72, 76, 79, 84]):
     stab(0.45 * i, [note - 12, note], 0.24)
     bell(0.45 * i, note + 12, 0.2, 0.3 * (-1) ** i)
-bass(0, 36, 2.6)
+for i, rate in enumerate([1, 2, 3, 4, 6]): wub(i * 0.52, 1, 36, rate, 0.55, 1.3)
 for i, chord in enumerate([F, G, Am, G]):
     at = 3 + 1.4 * i
     boom(at, 0.62)
     pad(at, 1.42, chord[1], 0.13, (4500, 1600), 0.003, 0.08)
-    bass(at, chord[0], 1.2)
+    wub(at, 1.4 / BEAT, chord[0], [1, 1.5, 2, 3][i], 0.5, 1.1)
     for q in range(8): pluck(at + q * 0.175, chord[1][q % 4] + 12, 0.13, 0.6 * np.sin(q))
     bell(at, chord[1][3] + 12, 0.24)
 fill(8.6 - 2 * BEAT, 2)
@@ -276,21 +302,27 @@ def rings(at, beats, chords, every=1.5, gain=0.26):  # a chord for every ring
         n += 1
 
 
-a = start(1); accent(1, 0.8); drums(a); bassline(a, DARK); rings(a, 16, DARK)  # Ring volleys
+a = start(1); boom(a, 0.9); drums(a, hats=2)
+for n in range(11): wub(a + n * 1.5 * BEAT, min(1.5, 16 - n * 1.5), DARK[int(n * 1.5 // 4)][0], [1 / 1.5, 2, 1 / 1.5, 4 / 1.5][n % 4])  # one for every ring
+rings(a, 16, DARK)  # Ring volleys
 
-a = start(2); accent(2); drums(a, hats=2); bassline(a, DARK)  # Comet chase: notes that run round and round
+a = start(2); accent(2); drums(a, hats=2)
+for b in range(16): wub(a + b * BEAT, 1, DARK[b // 4][0], [1, 2, 2, 4][b % 4], 0.42)
+# Comet chase: notes that run round and round
 growl(a, 16 * BEAT, 45, 1 / BEAT, 0.16)
 for i in range(64):
     chord = DARK[i // 16][1]
     pluck(a + i * BEAT / 4, chord[[0, 1, 2, 3, 2, 1][i % 6]] + 12, 0.26, np.sin(2 * np.pi * i / 32) * 0.9)
 
 a = start(3); accent(3); drums(a, hats=2); bassline(a, DARK, (0.5, 0.75))  # Popping cubes: two at every beat
+for b in range(16): wub(a + (b + 0.5) * BEAT, 0.5, DARK[b // 4][0] + 12 * (b % 4 == 3), 2, 0.42)
 for b in range(16):
     chord = DARK[b // 4][1]
     for off, note, side in ((0, chord[b % 3] + 12, -0.6), (0.02, chord[(b + 2) % 4] + 12, 0.6)): pluck(a + (b + off) * BEAT, note, 0.3, side)
     bell(a + b * BEAT, chord[(b * 3) % 4] + 24, 0.14, 0.7 * (-1) ** b, 0.7)
 
-a = start(4); accent(4); drums(a); bassline(a, BRIGHT)  # Colour sweeps: one every beat and a half
+a = start(4); accent(4); half_time(a)  # Colour sweeps: one every beat and a half
+for n in range(11): wub(a + n * 1.5 * BEAT, min(1.5, 16 - n * 1.5), BRIGHT[int(n * 1.5 // 4)][0], [1 / 1.5, 3 / 1.5][n % 2], 0.5, 1.2)
 for n in range(11):
     whoosh(a + n * 1.5 * BEAT, 2.4 * BEAT, 0.9 * (-1) ** n, 0.3)
     pad(a + n * 1.5 * BEAT, 1.5 * BEAT, BRIGHT[min(3, int(n * 1.5 // 4))][1], 0.13, (700, 5000), 0.02)
@@ -306,12 +338,13 @@ for k, b in enumerate(steps):
     note = [chord[1][3], chord[1][1], chord[0] + 24][k % 3]
     stab(a + b * BEAT, [note, note + 7 if k % 3 == 2 else note + 12], 0.3)
     tom(a + b * BEAT, [55, 50, 43][k % 3], 0.6)
+    wub(a + b * BEAT, 1 if b < 8 else 1 / 1.5, chord[0] + (12, 7, 0)[k % 3], 1 if b < 8 else 1.5, 0.46)
 for b in range(8, 16): kick(a + b * BEAT)
 
 a = start(7); drums(a, clap=False, hats=2, gain=0.8)  # Hexagon tunnel: rushing in, faster and faster
 riser(a, 16 * BEAT, 0.45)
 for q in range(4): growl(a + q * 4 * BEAT, 4 * BEAT, 45, [1, 1.5, 2, 3][q] / BEAT, 0.24)
-for i in range(64): bass(a + i * BEAT / 4, 33 + (0, 0, 12, 0, 3, 0, 12, 7)[i % 8], 0.2 * BEAT, 0.22 + 0.002 * i)
+for b in range(16): wub(a + b * BEAT, 1, 33 + b // 4, [1, 2, 3, 4, 4, 6, 6, 8][b // 2], 0.36 + 0.012 * b, 0.5 + 0.06 * b)  # the wobble speeds up too
 n, x = 0, 0.0
 while x < 15.8:
     x = (-1 + (1 + 0.08 * n * 1.25) ** 0.5) / 0.04
@@ -334,19 +367,19 @@ for n, chord in enumerate([F, G, Am, G]):
     pad(at, 3.9 * BEAT, [chord[0] + 12] + chord[1], 0.15, (6000, 900), 0.003)
     for off in (2, 3, 3.5): kick(at + off * BEAT, 0.8)
     stab(at + 2 * BEAT, chord[1], 0.26)
-    bass(at, chord[0], 3.6 * BEAT)
+    for b, rate in enumerate([1, 2, 3, 4]): wub(at + b * BEAT, 1, chord[0], rate, 0.56, 1.2)
     bell(at, chord[1][2] + 12, 0.24)
 
-a = start(10); accent(10); drums(a, hats=2); bassline(a, DARK)  # Climbing arrows: always upwards
+a = start(10); accent(10); drums(a, hats=2)  # Climbing arrows: always upwards
+for b in range(16): wub(a + b * BEAT, 1, DARK[b // 4][0] + [0, 3, 5, 7][b % 4], 2, 0.45)
 scale = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93]
 for i in range(64): pluck(a + i * BEAT / 4, scale[(i % 8) + (i // 8) % 8], 0.26, -0.8 + 1.6 * (i % 8) / 7)
 for bar in range(4): pad(a + bar * 4 * BEAT, 4 * BEAT, DARK[bar][1], 0.08, (700, 3500))
 
 a = start(11); accent(11)  # Equaliser: all drums and bass
-drums(a, hats=2, gain=1.05)
+half_time(a, gain=1.05)
+for b, (rate, up) in enumerate([(1, 0), (3, 0), (2, 12), (4, 0), (1.5, 0), (1.5, 0), (6, 7), (2, 0)] * 2): wub(a + b * BEAT, 1, DARK[b // 4][0] + up, rate, 0.62, 1.4)
 for bar in range(4): growl(a + bar * 4 * BEAT, 3.9 * BEAT, DARK[bar][0] + 12, 1.5 / BEAT, 0.26)
-for i, on in enumerate("x..x..x.x.x..xx." * 4):
-    if on == "x": bass(a + i * BEAT / 4, DARK[i // 16][0] + (12 if i % 16 in (6, 13) else 0), 0.24 * BEAT, 0.42)
 for b in range(16): stab(a + b * BEAT, [DARK[b // 4][1][(b * b) % 4] + 12], 0.24, 0.2); tom(a + (b + 0.75) * BEAT, 45 + (b * 5) % 9, 0.35)
 
 a = start(12); accent(12)  # Kaleidoscope: a tune and its mirror image
@@ -358,12 +391,14 @@ for bar, chord in enumerate([F, C, G, Am]):
         bell(a + (bar * 4 + i / 2) * BEAT, chord[1][step] + 12, 0.17, -0.7); bell(a + (bar * 4 + i / 2) * BEAT, chord[1][3 - step] + 12, 0.17, 0.7)
 
 a = start(13); accent(13); drums(a); bassline(a, BRIGHT)  # Double helix: two voices that wind around each other
+for b in range(16): wub(a + b * BEAT, 1, BRIGHT[b // 4][0], [2, 1][b % 2], 0.34, 0.6)
 for i in range(32):
     chord = BRIGHT[i // 8][1]
     lead(a + i * BEAT / 2, chord[[0, 1, 2, 3, 2, 1, 0, 1][i % 8]] + 12, 0.46 * BEAT, 0.14, -0.7)
     lead(a + i * BEAT / 2, chord[[3, 2, 1, 0, 1, 2, 3, 2][i % 8]], 0.46 * BEAT, 0.14, 0.7)
 
-a = start(14); accent(14); drums(a, hats=0); bassline(a, BRIGHT, (0, 0.5))  # Searchlights: a fanfare
+a = start(14); accent(14); drums(a, hats=0)
+for b in range(16): wub(a + b * BEAT, 1, BRIGHT[b // 4][0], [1, 1, 2, 3][b % 4], 0.45)  # Searchlights: a fanfare
 for b, notes, beats in [(0, [65, 69, 72], 1.5), (1.5, [65, 69, 72], .5), (2, [69, 72, 77], 2), (4, [67, 71, 74], 1.5), (5.5, [67, 71, 74], .5), (6, [71, 74, 79], 2),
                         (8, [69, 72, 76], 1.5), (9.5, [69, 72, 76], .5), (10, [72, 76, 81], 2), (12, [71, 74, 79], 3), (15, [67, 71, 74], 1)]:
     pad(a + b * BEAT, beats * BEAT * 0.95, notes, 0.24, (4500, 2200), 0.015, 0.06)
@@ -376,13 +411,14 @@ def sing(at, tune, first, last, gain=0.3, high=True):
         when = at + (b - first) * BEAT
         lead(when, note + 12, beats * BEAT * 0.97, gain * 0.8)
         lead(when, note, beats * BEAT * 0.97, gain * 0.5, -0.4)
-        if high: bell(when, note + 24, 0.1, 0.5)
+        if high: bell(when, note + 24, 0.05, 0.5)
 
 
 def backing(at, chords, gain=0.12):
     for bar, chord in enumerate(chords):
         for b in range(8): pad(at + (bar * 4 + b / 2) * BEAT, 0.47 * BEAT, chord[1], gain, (3600, 2400), 0.004, 0.05)
-    bassline(at, chords, (0.25, 0.5, 0.75))
+    for bar, chord in enumerate(chords):
+        for b, rate in enumerate([2, 2, 3, 4] if bar % 2 else [1, 2, 1, 2]): wub(at + (bar * 4 + b) * BEAT, 1, chord[0], rate, 0.5, 1.1)
 
 
 for piece, first in ((15, 0), (16, 16)):  # Rainbow swirl, Cubes and rings: Waltzing Matilda
@@ -413,7 +449,7 @@ for b in range(32, 40):
     chord = [F, F, G, G, Am, Am, G, G][b - 32]
     kick(a + b * BEAT, 1.0); tom(a + b * BEAT, 45 + (b - 32), 0.7); put("fx", a + b * BEAT, CRASH, 0.2)
     pad(a + b * BEAT, 0.8 * BEAT, chord[1], 0.17, (5000, 2000), 0.003, 0.05)
-    bass(a + b * BEAT, chord[0], 0.7 * BEAT, 0.4)
+    wub(a + b * BEAT, 1 if b < 39 else 0.8, chord[0], [1, 1, 2, 2, 3, 3, 4, 6][b - 32], 0.6, 1.4)
     lead(a + b * BEAT, [72, 74, 76, 77, 79, 81, 83, 83][b - 32], 0.85 * BEAT, 0.28)
 for i in range(24): put("drums", a + (34 + i / 4) * BEAT, SNARE, 0.08 + 0.35 * i / 24)
 
@@ -433,13 +469,14 @@ dip = 1 - 0.55 * np.exp(-clock(0.32) * 11) * np.clip((0.32 - clock(0.32)) * 12, 
 for at in kicks:
     i = int((at + LEAD) * SR)
     duck[i : i + len(dip)] = np.minimum(duck[i : i + len(dip)], dip[: N - i])
-bus["music"] *= duck[:, None]
+bus["music"] *= duck[:, None] ** 1.6
 bus["bass"] *= duck[:, None]
+bus["wub"] *= duck[:, None] ** 1.5
 t = clock(2.2)
 echo = [band(rng.normal(size=len(t)), 250, 6000) * np.exp(-t * 3.2) for _ in range(2)]
 send = 0.5 * bus["music"] + 0.8 * bus["bells"] + 0.35 * bus["fx"] + 0.08 * bus["drums"]
 wet = np.stack([fftconvolve(send[:, c], echo[c] / np.sqrt((echo[c] ** 2).sum()))[:N] for c in range(2)], 1)
-mix = bus["drums"] * 0.8 + bus["bass"] * 0.8 + bus["music"] * 1.15 + bus["bells"] * 0.95 + bus["fx"] * 0.75 + 0.3 * wet
+mix = bus["drums"] * 0.8 + bus["bass"] * 0.7 + bus["wub"] * 1.0 + bus["music"] * 0.95 + bus["bells"] * 0.85 + bus["fx"] * 0.75 + 0.3 * wet
 mix = np.stack([band(mix[:, c], 32) for c in range(2)], 1)
 mix = np.tanh(mix * 1.05)
 mix *= 0.89 / abs(mix).max()
