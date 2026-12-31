@@ -1089,6 +1089,37 @@ void test_countdown_also_runs_for_sydney() {
   }
 }
 
+void test_full_brightness_on_new_years_night() {
+  // Something keeps setting the brightness, as lighting automations do.
+  Eve eve(-7 * 3600);
+  while (eve.time < 4 * 3600) {
+    const uint8_t asked = eve.time % 2 == 0 ? 40 : 90;
+    eve.show.setBrightness(asked);
+    const bool full = eve.time >= -6 * 3600 && eve.time < 3 * 3600;
+    TEST_ASSERT_EQUAL(full ? 255 : asked, eve.show.scene().brightness);
+    TEST_ASSERT_EQUAL(asked, eve.show.brightness());  // what Home Assistant is told
+    eve.runTo(eve.time + 1);
+  }
+
+  // The light show at any other time, also in the middle of a dim evening.
+  Show show(40);
+  show.setParty(true, 0);
+  TEST_ASSERT_EQUAL(40, show.scene().brightness);
+  show.perform(1000);
+  TEST_ASSERT_EQUAL(255, show.scene().brightness);
+  show.setBrightness(30);
+  show.followCalendar(6, 1, 75600, 2000);
+  TEST_ASSERT_EQUAL(255, show.scene().brightness);
+  show.tick(1000 + NewYearCountdown::kOnDemandMillis);
+  TEST_ASSERT_EQUAL(30, show.scene().brightness);
+  show.perform(300000);
+  show.choose(AnimationId::Rain, 301000);
+  TEST_ASSERT_EQUAL(30, show.scene().brightness);
+  show.perform(302000);
+  show.setEnabled(false, 303000);
+  TEST_ASSERT_EQUAL(30, show.scene().brightness);
+}
+
 void test_countdown_is_only_at_new_year() {
   TEST_ASSERT_FALSE(NewYearCountdown::isDue(12, 31, 75299));
   TEST_ASSERT_TRUE(NewYearCountdown::isDue(12, 31, 75300));
@@ -1446,6 +1477,7 @@ int main() {
   RUN_TEST(test_light_show_on_demand_ignores_the_clock);
   RUN_TEST(test_countdown_is_only_at_new_year);
   RUN_TEST(test_countdown_also_runs_for_sydney);
+  RUN_TEST(test_full_brightness_on_new_years_night);
   RUN_TEST(test_countdown_keeps_time);
   RUN_TEST(test_numerals_show_in_their_own_second);
   RUN_TEST(test_countdown_is_easy_on_the_power_supply);

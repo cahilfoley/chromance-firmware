@@ -60,6 +60,9 @@ To show the wall off at any other time, press "Play light show" in Home Assistan
 countdown and the whole show once, just over three minutes, and then the wall goes back to what it was doing, or off.
 Pressing it again starts over. Choosing an animation or switching the light off ends it.
 
+The wall ignores the brightness set in Home Assistant, and shines at full, from 18:00 on New Year's Eve until 03:00 and
+whenever the light show plays. Home Assistant keeps showing its own value, which counts again afterwards.
+
 For guests there is a "Party mode" switch in Home Assistant. It swaps the cycle for a livelier playlist
 (`kPartyPlaylist` in `catalog.h`) that changes every 16 seconds. It switches the wall on if need be, and ends when it or
 the light is switched off, or when someone chooses an animation. The wall's button skips to the next one. Most of it

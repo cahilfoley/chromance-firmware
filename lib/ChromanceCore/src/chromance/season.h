@@ -16,6 +16,11 @@ constexpr Season seasonOn(int month, int day) {
   return Season::Everyday;
 }
 
+/// The night of New Year's Eve, from 18:00 until 03:00. `seconds` is after midnight.
+constexpr bool isNewYearsNight(int month, int day, int seconds) {
+  return (month == 12 && day == 31 && seconds >= 18 * 3600) || (month == 1 && day == 1 && seconds < 3 * 3600);
+}
+
 /// The year that begins at the New Year closest to a date, so it is the same just before midnight as just after.
 constexpr int nearestNewYear(int year, int month) { return month > 6 ? year + 1 : year; }
 

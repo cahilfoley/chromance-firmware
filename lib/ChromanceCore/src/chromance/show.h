@@ -54,7 +54,11 @@ class Show {
 
   /// Switch the wall on or off. Off also ends a performance and party mode.
   void setEnabled(bool enabled, uint32_t nowMillis);
-  void setBrightness(uint8_t brightness) { scene_.brightness = brightness; }
+  /// The wall ignores this, and shines at full brightness, on the night of New Year's Eve and during the countdown and
+  /// performances. Lighting automations dim it in the evening. The latest value counts again afterwards.
+  void setBrightness(uint8_t brightness);
+  /// What was asked for. What the wall does is in scene().
+  uint8_t brightness() const { return brightness_; }
   void setAutoCycle(bool on) { autoCycle_ = on; }
 
   /// Show one animation and stay on it.
@@ -97,9 +101,12 @@ class Show {
   void show(AnimationId id, uint32_t nowMillis);
   void showFromPlaylist(uint32_t nowMillis);
   void resume(uint32_t nowMillis);
+  void updateBrightness();
   bool interrupted() const { return drawing_ || countingDown_ || performing_; }
 
   Scene scene_;
+  uint8_t brightness_;
+  bool newYearsNight_ = false;
   bool autoCycle_ = true;
   Season season_ = Season::Everyday;
   int playlistIndex_ = 0;

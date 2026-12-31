@@ -24,7 +24,7 @@ void HomeAssistant::begin(const MqttSettings& settings) {
 
   light_.setName("Light");
   light_.setCurrentState(show_.scene().enabled);
-  light_.setCurrentBrightness(show_.scene().brightness);
+  light_.setCurrentBrightness(show_.brightness());
   light_.onStateCommand([](bool on, HALight*) { instance_->show_.setEnabled(on, millis()); });
   light_.onBrightnessCommand([](uint8_t brightness, HALight*) {
     instance_->show_.setBrightness(brightness);
@@ -68,7 +68,7 @@ void HomeAssistant::loop() {
 void HomeAssistant::report() {
   const chromance::Scene& scene = show_.scene();
   light_.setState(scene.enabled);
-  light_.setBrightness(scene.brightness);
+  light_.setBrightness(show_.brightness());
   cycle_.setState(show_.autoCycle());
   party_.setState(show_.party());
   animation_.setState(scene.animation);

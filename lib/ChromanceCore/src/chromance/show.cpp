@@ -4,8 +4,7 @@
 
 namespace chromance {
 
-Show::Show(uint8_t brightness, uint32_t nowMillis) {
-  scene_.brightness = brightness;
+Show::Show(uint8_t brightness, uint32_t nowMillis) : brightness_(brightness) {
   showFromPlaylist(nowMillis);
 }
 
@@ -18,6 +17,15 @@ void Show::setEnabled(bool enabled, uint32_t nowMillis) {
     resume(nowMillis);
   }
   if (!enabled) setParty(false, nowMillis);
+}
+
+void Show::setBrightness(uint8_t brightness) {
+  brightness_ = brightness;
+  updateBrightness();
+}
+
+void Show::updateBrightness() {
+  scene_.brightness = newYearsNight_ || countingDown_ || performing_ ? 255 : brightness_;
 }
 
 void Show::choose(AnimationId id, uint32_t nowMillis) {
@@ -101,6 +109,8 @@ void Show::setSeason(Season season, uint32_t nowMillis) {
 
 void Show::followCalendar(int month, int day, int secondsOfDay, uint32_t nowMillis) {
   setSeason(seasonOn(month, day), nowMillis);
+  newYearsNight_ = isNewYearsNight(month, day, secondsOfDay);
+  updateBrightness();
 
   const bool due = NewYearCountdown::isDue(month, day, secondsOfDay);
   if (due == countdownDue_) return;
@@ -140,6 +150,7 @@ void Show::show(AnimationId id, uint32_t nowMillis) {
   scene_.onDemand = false;
   scene_.party = party_;
   scene_.revision++;
+  updateBrightness();
   changedAt_ = nowMillis;
 }
 
