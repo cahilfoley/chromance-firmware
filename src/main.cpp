@@ -45,7 +45,7 @@ void setup() {
   led_output::begin();
   draw_link::begin();
   control_link::begin();
-  if (config::kMicrophone) microphone::begin();
+  if (config::kMicrophone != config::Microphone::None) microphone::begin();
   controller::start();
 }
 
@@ -70,7 +70,7 @@ void loop() {
   }
 
   draw_link::receive(renderer());
-  if (config::kMicrophone) microphone::receive(renderer());
+  if (config::kMicrophone != config::Microphone::None) microphone::receive(renderer());
   const bool changed = renderer().render(scene_link::read(), dt);
   if (changed || now - lastSent >= kRefreshMicros) {
     lastSent = now;

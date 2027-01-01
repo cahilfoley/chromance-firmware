@@ -9,22 +9,20 @@
 namespace chromance {
 namespace {
 
-/// Nothing below this counts, in decibels below full scale: it is the room, or the microphone itself.
-constexpr float kSilence = -78.0f;
 /// How far below the recent peak a band still counts. Less than that is hiss between the notes.
 constexpr float kRange = 40.0f;
 constexpr float kStepSeconds = 1.0f / static_cast<float>(BeatTracker::kStepsPerSecond);
 
 }  // namespace
 
-Listener::Listener() {
+Listener::Listener(float silence) : silence_(silence) {
   for (int i = 0; i < kWindow / 2; i++) {
     shape_[i] = 0.5f - 0.5f * std::cos(2.0f * kPi * (static_cast<float>(i) + 0.5f) / static_cast<float>(kWindow));
   }
   for (int i = 0; i < kWindow; i++) sines_[i] = std::sin(2.0f * kPi * static_cast<float>(i) / static_cast<float>(kWindow));
-  loudest_.fill(kSilence);
-  levels_.fill(kSilence);
-  lastLevels_.fill(kSilence);
+  loudest_.fill(silence_);
+  levels_.fill(silence_);
+  lastLevels_.fill(silence_);
 }
 
 void Listener::hear(const float* samples, int count) {
@@ -97,25 +95,27 @@ void Listener::analyse() {
     for (const int end = 2 << band; bin < std::min(end, kHalf); bin++) power += powerAt(bin) * kScale;
     total += power;
     float& loudest = loudest_[band];
-    const float level = std::max(10.0f * std::log10(power + 1e-10f), std::max(kSilence, loudest - kRange));
+    const float level = std::max(10.0f * std::log10(power + 1e-10f), std::max(silence_, loudest - kRange));
     loudest = std::max(level, loudest - 1.5f * kStepSeconds);
     onset += std::max(level - lastLevels_[band], 0.0f);
     lastLevels_[band] = levels_[band];
     levels_[band] = level;
 
-    const float height = loudest > kSilence + 6.0f ? clamp01(1.0f + (level - loudest) * (1.0f / 24.0f)) : 0.0f;
+    const float height = loudest > silence_ + 6.0f ? clamp01(1.0f + (level - loudest) * (1.0f / 24.0f)) : 0.0f;
     shown_[band] = std::max(height, shown_[band] - 4.0f * kStepSeconds);
   }
   onset_ = onset;
   tracker_.step(onset);
 
   const float level = 10.0f * std::log10(total + 1e-10f);
-  float highest = kSilence;
+  float highest = silence_;
   for (const float loudest : loudest_) highest = std::max(highest, loudest);
-  loudness_ = highest > kSilence + 6.0f ? std::max(clamp01(1.0f + (level - highest) * (1.0f / 30.0f)), loudness_ - 3.0f * kStepSeconds) : 0.0f;
+  loudness_ = highest > silence_ + 6.0f ? std::max(clamp01(1.0f + (level - highest) * (1.0f / 30.0f)), loudness_ - 3.0f * kStepSeconds) : 0.0f;
 
   // A break in a song is no reason to stop dancing, but the end of it is.
-  quietSeconds_ = level > kSilence + 10.0f ? 0.0f : quietSeconds_ + kStepSeconds;
+  // Judged by the average, because electrical ticks can be loud and regular too, but they are over in an instant.
+  average_ += (total - average_) * (kStepSeconds / 0.4f);
+  quietSeconds_ = 10.0f * std::log10(average_ + 1e-10f) > silence_ + 10.0f ? 0.0f : quietSeconds_ + kStepSeconds;
   playing_ = quietSeconds_ < 1.5f && tracker_.confidence() > (playing_ ? 0.18f : 0.3f);
 }
 

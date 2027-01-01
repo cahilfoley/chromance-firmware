@@ -12,7 +12,9 @@ class Listener {
  public:
   static constexpr int kSampleRate = 16000;
 
-  Listener();
+  /// Nothing below `silence` counts, in decibels below full scale: it is the room, or the microphone itself. Music has to be
+  /// about 10 above it. The default suits digital microphones.
+  explicit Listener(float silence = -78.0f);
 
   /// Take in samples, from -1 to 1, in chunks of any size.
   void hear(const float* samples, int count);
@@ -26,6 +28,7 @@ class Listener {
   const BeatTracker& tracker() const { return tracker_; }
 
  private:
+  const float silence_;
   static constexpr int kWindow = 512;
   static constexpr int kHop = kSampleRate / BeatTracker::kStepsPerSecond;
 
@@ -45,6 +48,7 @@ class Listener {
   std::array<float, Music::kBands> shown_{};
   float loudness_ = 0.0f;
   float onset_ = 0.0f;
+  float average_ = 0.0f;  ///< Power.
   float quietSeconds_ = 0.0f;
   bool playing_ = false;
   BeatTracker tracker_;

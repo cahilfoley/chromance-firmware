@@ -39,7 +39,7 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   party_.setCurrentState(status.party);
   party_.onCommand([](bool on, HASwitch*) { control_link::send({Command::Type::Party, on}); });
 
-  if (config::kMicrophone) {
+  if (config::kMicrophone != config::Microphone::None) {
     music_.emplace("music");
     music_->setName("Dance to music");
     music_->setIcon("mdi:music");

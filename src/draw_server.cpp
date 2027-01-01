@@ -8,6 +8,7 @@
 
 #include "draw_link.h"
 #include "frame_stats.h"
+#include "microphone.h"
 #include "scene_link.h"
 #include "watchdog.h"
 
@@ -38,15 +39,18 @@ esp_err_t sendStatus(httpd_req_t* request) {
 
   const chromance::Scene scene = scene_link::read();
   const frame_stats::Summary frames = frame_stats::latest();
-  char text[384];
+  const microphone::Report heard = microphone::report();
+  char text[512];
   snprintf(text, sizeof(text),
            "{\"wall\":\"%s\",\"animation\":\"%s\",\"upSeconds\":%lu,\"lastRestart\":\"%s\",\"framesPerSecond\":%.1f,"
-           "\"slowestFrameMillis\":%.2f,\"freeMemory\":%lu,\"leastFreeMemory\":%lu,\"wifiSignal\":%d,\"built\":\"%s\"}",
+           "\"slowestFrameMillis\":%.2f,\"freeMemory\":%lu,\"leastFreeMemory\":%lu,\"wifiSignal\":%d,"
+           "\"beatsPerMinute\":%.1f,\"loudness\":%.2f,\"microphoneRate\":%.0f,\"built\":\"%s\"}",
            scene.enabled ? "on" : "off", chromance::animationName(scene.animation),
            static_cast<unsigned long>(esp_timer_get_time() / 1000000), watchdog::lastRestart(),
            static_cast<double>(frames.framesPerSecond), static_cast<double>(frames.slowestMillis),
            static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getMinFreeHeap()),
-           static_cast<int>(WiFi.RSSI()), __DATE__ " " __TIME__);
+           static_cast<int>(WiFi.RSSI()), static_cast<double>(heard.beatsPerMinute), static_cast<double>(heard.loudness),
+           static_cast<double>(heard.samplesPerSecond), __DATE__ " " __TIME__);
   return httpd_resp_sendstr(request, text);
 }
 

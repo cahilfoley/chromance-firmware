@@ -1553,6 +1553,21 @@ void test_listener_is_not_fooled_by_noise_or_silence() {
   }
 }
 
+void test_listener_ignores_electrical_ticks() {
+  // WiFi can put ten ticks a second on an analogue input. They are regular, but they aren't music.
+  Random random(4);
+  const auto listener = std::make_unique<Listener>(-48.0f);
+  std::vector<float> sound(Listener::kSampleRate * 20);
+  for (size_t i = 0; i < sound.size(); i++) {
+    const float size = i % 1638 < 48 ? 0.02f : 0.004f;
+    sound[i] = random.between(-size, size);
+  }
+  for (size_t at = 0; at + 160 <= sound.size(); at += 160) {
+    listener->hear(&sound[at], 160);
+    TEST_ASSERT_FALSE(listener->music().playing);
+  }
+}
+
 void test_listener_notices_the_end_of_a_song() {
   const auto listener = std::make_unique<Listener>();
   const std::vector<float> sound = drums(120.0f, 12.0f, 0.3f);
@@ -1693,6 +1708,7 @@ int main() {
   RUN_TEST(test_listener_finds_the_beat);
   RUN_TEST(test_listener_ignores_the_volume);
   RUN_TEST(test_listener_is_not_fooled_by_noise_or_silence);
+  RUN_TEST(test_listener_ignores_electrical_ticks);
   RUN_TEST(test_listener_notices_the_end_of_a_song);
   RUN_TEST(test_band_heights_follow_the_pitch);
   RUN_TEST(test_beat_clock_locks_on_without_going_back);

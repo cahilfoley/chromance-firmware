@@ -80,8 +80,8 @@ Equaliser and Sound Ripples show the music itself. Everything else that moves su
 countdown, Reading Mode and drawings. Without music all of them run as usual. Try it with the "Dance to music" buttons in
 the simulator, which runs the same code. It works best with a clear, steady beat.
 
-The wall itself needs an INMP441 microphone for this. Wire it up as described in `src/config.h` and set `kMicrophone` to
-true. A "Dance to music" switch then appears in Home Assistant. The sound is analysed on the board and never stored or sent.
+The wall itself needs a microphone for this: an INMP441 (digital), or a MAX4466 (analogue). Wire it up as described in
+`src/config.h` and set `kMicrophone` there. `/status` then shows the tempo it hears. A "Dance to music" switch then appears in Home Assistant. The sound is analysed on the board and never stored or sent.
 This part hasn't been tried with a real microphone yet.
 
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
