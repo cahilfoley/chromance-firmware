@@ -1,22 +1,24 @@
 // Chromance firmware.
 //
-//   core 0: controller.cpp decides what to show (Home Assistant, button, clock, automatic cycle)
+//   core 0: controller.cpp decides what to show (button, clock, automatic cycle), and takes orders from home_assistant.cpp
 //   core 1: loop() below draws it, 500 times a second
 //
-// The two sides share nothing but scene_link.h, draw_link.h for drawings from phones, and frame_stats.h for
-// measurements. Layout and animations are in lib/ChromanceCore, which has no Arduino code in it, so the tests and the
+// The two sides share nothing but scene_link.h, draw_link.h for drawings from phones, and frame_stats.h and watchdog.h
+// to tell how they are doing. Layout and animations are in lib/ChromanceCore, which has no Arduino code in it, so the tests and the
 // browser simulator run exactly the same animations as the wall.
 
 #include <Arduino.h>
 #include <chromance/renderer.h>
 
 #include "clock_time.h"
+#include "control_link.h"
 #include "controller.h"
 #include "draw_link.h"
 #include "frame_stats.h"
 #include "led_output.h"
 #include "rollback.h"
 #include "scene_link.h"
+#include "watchdog.h"
 
 namespace {
 
@@ -36,9 +38,11 @@ chromance::Renderer& renderer() {
 
 void setup() {
   Serial.begin(115200);
+  watchdog::begin();
   rollback::begin();
   led_output::begin();
   draw_link::begin();
+  control_link::begin();
   controller::start();
 }
 
@@ -69,4 +73,5 @@ void loop() {
     led_output::show(renderer().pixels());
   }
   frame_stats::add(micros() - now);
+  watchdog::feed(watchdog::Part::Drawing);
 }

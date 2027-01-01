@@ -1,12 +1,15 @@
 #include "draw_server.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <chromance/drawing.h>
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
 
 #include "draw_link.h"
+#include "frame_stats.h"
 #include "scene_link.h"
+#include "watchdog.h"
 
 // Put into the firmware by board_build.embed_files in platformio.ini.
 extern const uint8_t kPageStart[] asm("_binary_src_draw_page_html_gz_start");
@@ -26,12 +29,25 @@ esp_err_t sendPage(httpd_req_t* request) {
   return httpd_resp_send(request, reinterpret_cast<const char*>(kPageStart), kPageEnd - kPageStart);
 }
 
-/// The page asks this to find out if it is talking to a wall, and if anyone could see a drawing.
+/// The page asks this to find out if it is talking to a wall, and if anyone could see a drawing. The rest is for finding
+/// out how the wall is doing: http://chromance-esp32.local/status.
 esp_err_t sendStatus(httpd_req_t* request) {
   httpd_resp_set_type(request, "application/json");
   httpd_resp_set_hdr(request, "Connection", "close");
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
-  return httpd_resp_sendstr(request, scene_link::read().enabled ? "{\"wall\":\"on\"}" : "{\"wall\":\"off\"}");
+
+  const chromance::Scene scene = scene_link::read();
+  const frame_stats::Summary frames = frame_stats::latest();
+  char text[384];
+  snprintf(text, sizeof(text),
+           "{\"wall\":\"%s\",\"animation\":\"%s\",\"upSeconds\":%lu,\"lastRestart\":\"%s\",\"framesPerSecond\":%.1f,"
+           "\"slowestFrameMillis\":%.2f,\"freeMemory\":%lu,\"leastFreeMemory\":%lu,\"wifiSignal\":%d,\"built\":\"%s\"}",
+           scene.enabled ? "on" : "off", chromance::animationName(scene.animation),
+           static_cast<unsigned long>(esp_timer_get_time() / 1000000), watchdog::lastRestart(),
+           static_cast<double>(frames.framesPerSecond), static_cast<double>(frames.slowestMillis),
+           static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getMinFreeHeap()),
+           static_cast<int>(WiFi.RSSI()), __DATE__ " " __TIME__);
+  return httpd_resp_sendstr(request, text);
 }
 
 /// What has been drawn so far, for someone who joins in later.

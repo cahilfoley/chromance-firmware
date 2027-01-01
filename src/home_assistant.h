@@ -2,7 +2,6 @@
 
 #include <ArduinoHA.h>
 #include <WiFi.h>
-#include <chromance/show.h>
 
 #include "animation_select.h"
 
@@ -16,30 +15,23 @@ struct MqttSettings {
 /// Exposes the show to Home Assistant over MQTT as a light, an animation picker, switches for the cycle and
 /// party mode, and a button that plays the light show.
 ///
-/// Commands update the Show. loop() then reports whatever the Show says, no matter who changed it, so Home Assistant
-/// can't drift out of step. The library drops values that haven't changed and retries ones that failed to send.
+/// It runs as a task of its own. Commands go to the controller, and the task then reports whatever the controller says, no
+/// matter who changed it, so Home Assistant can't drift out of step. The library drops values that haven't changed and
+/// retries ones that failed to send. See control_link.h.
 class HomeAssistant {
  public:
-  explicit HomeAssistant(chromance::Show& show);
+  HomeAssistant();
 
-  /// WiFi must have been started (but need not be connected), because the device ID is the MAC address.
+  /// Start the task. WiFi must have been started (but need not be connected), because the device ID is the MAC address,
+  /// and the controller must have published its state.
   void begin(const MqttSettings& settings);
 
-  /// Call regularly while WiFi is connected.
-  void loop();
-
-  /// Whether Home Assistant has set the brightness since startup.
-  bool hasSetBrightness() const { return hasSetBrightness_; }
-
  private:
+  void run();
   void report();
-  void reportFrames();
 
   /// The library's callbacks are plain functions, so they need a way back to the object.
   static HomeAssistant* instance_;
-
-  chromance::Show& show_;
-  bool hasSetBrightness_ = false;
 
   WiFiClient client_;
   HADevice device_;

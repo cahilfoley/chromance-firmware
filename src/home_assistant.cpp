@@ -1,18 +1,17 @@
 #include "home_assistant.h"
 
+#include "control_link.h"
 #include "frame_stats.h"
+#include "watchdog.h"
 
-namespace {
-
-constexpr unsigned long kFrameReportMillis = 30000;
-
-}  // namespace
+using control_link::Command;
 
 HomeAssistant* HomeAssistant::instance_ = nullptr;
 
-HomeAssistant::HomeAssistant(chromance::Show& show) : show_(show), mqtt_(client_, device_) { instance_ = this; }
+HomeAssistant::HomeAssistant() : mqtt_(client_, device_) { instance_ = this; }
 
 void HomeAssistant::begin(const MqttSettings& settings) {
+  const control_link::Status status = control_link::read();
   uint8_t mac[6];
   WiFi.macAddress(mac);
   device_.setUniqueId(mac, sizeof(mac));
@@ -23,30 +22,30 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   device_.enableLastWill();
 
   light_.setName("Light");
-  light_.setCurrentState(show_.scene().enabled);
-  light_.setCurrentBrightness(show_.brightness());
-  light_.onStateCommand([](bool on, HALight*) { instance_->show_.setEnabled(on, millis()); });
-  light_.onBrightnessCommand([](uint8_t brightness, HALight*) {
-    instance_->show_.setBrightness(brightness);
-    instance_->hasSetBrightness_ = true;
-  });
+  light_.setCurrentState(status.enabled);
+  light_.setCurrentBrightness(status.brightness);
+  light_.onStateCommand([](bool on, HALight*) { control_link::send({Command::Type::Power, on}); });
+  light_.onBrightnessCommand(
+      [](uint8_t brightness, HALight*) { control_link::send({Command::Type::Brightness, brightness}); });
 
   cycle_.setName("Cycle");
   cycle_.setIcon("mdi:autorenew");
-  cycle_.setCurrentState(show_.autoCycle());
-  cycle_.onCommand([](bool on, HASwitch*) { instance_->show_.setAutoCycle(on); });
+  cycle_.setCurrentState(status.cycle);
+  cycle_.onCommand([](bool on, HASwitch*) { control_link::send({Command::Type::Cycle, on}); });
 
   party_.setName("Party mode");
   party_.setIcon("mdi:party-popper");
-  party_.setCurrentState(show_.party());
-  party_.onCommand([](bool on, HASwitch*) { instance_->show_.setParty(on, millis()); });
+  party_.setCurrentState(status.party);
+  party_.onCommand([](bool on, HASwitch*) { control_link::send({Command::Type::Party, on}); });
 
   animation_.setName("Animation");
-  animation_.onCommand([](chromance::AnimationId id) { instance_->show_.choose(id, millis()); });
+  animation_.onCommand([](chromance::AnimationId id) {
+    control_link::send({Command::Type::Choose, static_cast<uint8_t>(id)});
+  });
 
   play_.setName("Play light show");
   play_.setIcon("mdi:firework");
-  play_.onCommand([](HAButton*) { instance_->show_.perform(millis()); });
+  play_.onCommand([](HAButton*) { control_link::send({Command::Type::Perform, 0}); });
 
   frameRate_.setName("Frame rate");
   frameRate_.setIcon("mdi:speedometer");
@@ -58,28 +57,35 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   // Send small messages at once, instead of holding them back to be combined.
   mqtt_.onConnected([]() { instance_->client_.setNoDelay(true); });
   mqtt_.begin(settings.host, settings.port, settings.username, settings.password);
+
+  constexpr uint32_t kStackBytes = 8192;
+  constexpr UBaseType_t kPriority = 1;
+  constexpr BaseType_t kCore = 0;
+  xTaskCreatePinnedToCore([](void*) { instance_->run(); }, "home assistant", kStackBytes, nullptr, kPriority, nullptr,
+                          kCore);
 }
 
-void HomeAssistant::loop() {
-  mqtt_.loop();
-  if (mqtt_.isConnected()) report();
+void HomeAssistant::run() {
+  while (true) {
+    watchdog::feed(watchdog::Part::HomeAssistant);
+    if (WiFi.status() == WL_CONNECTED) {
+      mqtt_.loop();
+      if (mqtt_.isConnected()) report();
+    }
+    delay(1);
+  }
 }
 
 void HomeAssistant::report() {
-  const chromance::Scene& scene = show_.scene();
-  light_.setState(scene.enabled);
-  light_.setBrightness(show_.brightness());
-  cycle_.setState(show_.autoCycle());
-  party_.setState(show_.party());
-  animation_.setState(scene.animation);
-  reportFrames();
-}
+  const control_link::Status status = control_link::read();
+  light_.setState(status.enabled);
+  light_.setBrightness(status.brightness);
+  cycle_.setState(status.cycle);
+  party_.setState(status.party);
+  animation_.setState(status.animation);
 
-void HomeAssistant::reportFrames() {
-  static unsigned long lastReport = 0;
-  if (millis() - lastReport < kFrameReportMillis) return;
-  lastReport = millis();
-  const frame_stats::Summary summary = frame_stats::take();
-  frameRate_.setValue(summary.framesPerSecond);
-  slowestFrame_.setValue(summary.slowestMillis);
+  const frame_stats::Summary frames = frame_stats::latest();
+  if (frames.framesPerSecond <= 0.0f) return;
+  frameRate_.setValue(frames.framesPerSecond);
+  slowestFrame_.setValue(frames.slowestMillis);
 }

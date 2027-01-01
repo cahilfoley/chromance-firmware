@@ -77,6 +77,13 @@ cycle, at half speed or less. The simulator plays the playlist too, or add `?par
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 
+On core 0, Home Assistant has a task of its own (`src/home_assistant.cpp`). It passes commands to the controller through
+a queue (`src/control_link.h`), so the button and the automatic cycle carry on as usual while the broker is down.
+
+If drawing stops for 10 seconds, or the controller for a minute, the board restarts itself (`src/watchdog.cpp`). To see how
+the wall is doing, open `http://chromance-esp32.local/status`. It shows the reason for the last restart, the frame rate,
+free memory and WiFi signal.
+
 The wall is redrawn 500 times a second. All four LED chains are sent at once by the ESP32's SPI hardware
 (`src/led_output.cpp`), while the next frame is being drawn.
 

@@ -1374,6 +1374,8 @@ void test_party_mode_and_interruptions() {
   TEST_ASSERT_TRUE(later.scene().animation == AnimationId::LiveDraw);
   later.finishDrawing(3000);
   TEST_ASSERT_TRUE(later.scene().party);
+  later.setParty(false, 4000);
+  TEST_ASSERT_TRUE(later.scene().animation == AnimationId::Rain);  // and not the drawing that the party interrupted
 
   // Midnight comes first, and then the party goes on.
   Eve eve(-400);
@@ -1387,6 +1389,53 @@ void test_party_mode_and_interruptions() {
   TEST_ASSERT_TRUE(eve.shown() == kPartyPlaylist[0]);
   eve.show.setParty(false, eve.millis());
   TEST_ASSERT_TRUE(eve.shown() == kNewYearPlaylist[0]);
+}
+
+/// Press everything in every order. Once things calm down, the wall must be back on what was last asked for.
+void test_random_commands_never_leave_it_stuck() {
+  Random random(99);
+  for (int run = 0; run < 20000; run++) {
+    uint32_t now = random.next();
+    Show show(200, now);
+    show.choose(AnimationId::Rain, now);
+    AnimationId chosen = AnimationId::Rain;
+    for (int i = random.below(8); i >= 0; i--) {
+      now += static_cast<uint32_t>(random.coinFlip() ? random.below(3000) : random.below(200000));
+      show.tick(now);
+      switch (random.below(7)) {
+        case 0:
+          chosen = static_cast<AnimationId>(random.below(static_cast<int>(AnimationId::LiveDraw)));
+          show.choose(chosen, now);
+          break;
+        case 1:
+          show.draw(now);
+          break;
+        case 2:
+          show.finishDrawing(now);
+          break;
+        case 3:
+          show.perform(now);
+          break;
+        case 4:
+          show.setParty(random.coinFlip(), now);
+          break;
+        case 5:
+          show.setEnabled(random.coinFlip(), now);
+          break;
+        case 6:
+          show.setSeason(static_cast<Season>(random.below(5)), now);
+          break;
+      }
+    }
+    show.setParty(false, now);
+    now += NewYearCountdown::kOnDemandMillis + Show::kDrawingMillis;
+    show.tick(now);
+    TEST_ASSERT_EQUAL_STRING(animationName(chosen), animationName(show.scene().animation));
+    TEST_ASSERT_FALSE(show.autoCycle());
+    TEST_ASSERT_FALSE(show.scene().onDemand);
+    TEST_ASSERT_FALSE(show.scene().party);
+    TEST_ASSERT_EQUAL(200, show.scene().brightness);
+  }
 }
 
 void test_show_patterns_glide_and_loop() {
@@ -1486,6 +1535,7 @@ int main() {
   RUN_TEST(test_midnight_show_glides);
   RUN_TEST(test_party_mode);
   RUN_TEST(test_party_mode_and_interruptions);
+  RUN_TEST(test_random_commands_never_leave_it_stuck);
   RUN_TEST(test_show_patterns_glide_and_loop);
   return UNITY_END();
 }

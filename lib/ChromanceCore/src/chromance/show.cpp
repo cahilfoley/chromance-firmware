@@ -40,8 +40,8 @@ void Show::setParty(bool on, uint32_t nowMillis) {
   party_ = on;
   if (on) {
     wasOff_ = false;  // a performance must not switch the party off
-    drawing_ = false;
     beforeParty_ = {autoCycle_, playlistIndex_, interrupted() ? interrupted_ : scene_.animation};
+    drawing_ = false;  // only now, or the drawing would count as what was on before
     autoCycle_ = true;
     playlistIndex_ = 0;
   } else {

@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "scene_link.h"
+#include "watchdog.h"
 
 namespace {
 
@@ -65,6 +66,8 @@ void Connectivity::beginOta() {
     Serial.println("[OTA] Update started");
     scene_link::setBlackout(true);
   });
+  // An update can take longer than the watchdog allows, as long as it gets somewhere.
+  ArduinoOTA.onProgress([](unsigned int, unsigned int) { watchdog::feed(watchdog::Part::Controller); });
   ArduinoOTA.onEnd([]() { Serial.println("[OTA] Update finished, restarting"); });
   ArduinoOTA.onError([](ota_error_t error) {
     Serial.printf("[OTA] Update failed with error %u\n", error);
