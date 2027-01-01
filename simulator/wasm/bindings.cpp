@@ -1,7 +1,10 @@
 // Exposes the firmware's renderer to JavaScript. This is the same code that runs on the wall.
 
-#include <chromance/listener.h>
 #include <chromance/renderer.h>
+
+#ifndef DRAWING_ONLY  // see draw_catalog.cpp
+#include <chromance/listener.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -133,10 +136,14 @@ EXPORT(playEve) void playEve(double seconds) {
 EXPORT(eveTime) double eveTime() { return eve ? eve->time : 0.0; }
 EXPORT(shownAnimation) int shownAnimation() { return static_cast<int>(shownScene().animation); }
 
+#ifndef DRAWING_ONLY
 /// The parts of the midnight show, in order.
 EXPORT(showPartCount) int showPartCount() { return MidnightShow::partCount(); }
 EXPORT(showPartName) const char* showPartName(int index) { return MidnightShow::part(index).name; }
 EXPORT(showPartStart) float showPartStart(int index) { return MidnightShow::part(index).start; }
+#else
+EXPORT(showPartCount) int showPartCount() { return 0; }
+#endif
 
 EXPORT(setNewYear) void setNewYear(int year) { renderer().setNewYear(year); }
 EXPORT(setTimeOfDay) void setTimeOfDay(float seconds) { renderer().setTimeOfDay(seconds); }
@@ -169,6 +176,8 @@ EXPORT(render) void render(float dt) {
 
 EXPORT(pixelsPointer) const Light* pixelsPointer() { return average.data(); }
 
+#ifndef DRAWING_ONLY
+
 // Music. JavaScript puts sound in the buffer, at soundRate() samples a second, and says how many samples there are.
 
 namespace {
@@ -192,6 +201,8 @@ EXPORT(stopListening) void stopListening() {
 }
 /// Beats per minute, or 0 if it hears no beat.
 EXPORT(heardTempo) float heardTempo() { return listener ? 60.0f * listener->music().beatsPerSecond : 0.0f; }
+
+#endif
 
 // Drawing. JavaScript puts a message or a saved drawing in the buffer, then says what to do with it.
 

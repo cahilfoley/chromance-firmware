@@ -22,7 +22,12 @@ export class Connection {
 
   async start(): Promise<void> {
     // Browsers don't let a secure page talk to a plain local address, so that can only be the public copy.
-    if (location.protocol !== 'http:' || (await this.wallState()) === undefined) return this.handlers.onStatus('practice')
+    if (location.protocol !== 'http:') return this.handlers.onStatus('practice')
+    // The wall can be too busy to answer at first. Until it does, people can practise.
+    while ((await this.wallState()) === undefined) {
+      this.handlers.onStatus('practice')
+      await new Promise((resolve) => window.setTimeout(resolve, STATUS_MS))
+    }
     this.connect()
     window.setInterval(() => void this.refreshStatus(), STATUS_MS)
   }

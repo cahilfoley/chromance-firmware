@@ -182,6 +182,9 @@ export class Renderer {
       throw new Error('This simulator needs a browser with WebGL 2 and floating point textures')
     }
     this.gl = gl
+    // Phones may take the graphics away from a page in the background. Without this the picture would stay black.
+    canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
+    canvas.addEventListener('webglcontextrestored', () => window.location.reload())
     this.ledCount = wall.leds.length
 
     const halfWidth = Math.max(...wall.leds.map((led) => Math.abs(led.x))) + MARGIN

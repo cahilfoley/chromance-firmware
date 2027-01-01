@@ -254,7 +254,8 @@ void ChristmasTree::render(Stage& stage, Frame& frame, float dt) {
 // ---------------------------------------------------------------- Fairy Lights
 
 void FairyLights::start(Stage& stage) {
-  for (float& offset : offsets_) offset = stage.random.between(0.0f, 1.0f);
+  // In steps, so that every bulb has made a whole number of turns when the clock wraps. Otherwise they would all jump.
+  for (float& offset : offsets_) offset = static_cast<float>(stage.random.below(200)) * (1.0f / 200.0f);
   show_ = 0.0f;
 }
 
@@ -282,7 +283,8 @@ void FairyLights::render(Stage& stage, Frame& frame, float dt) {
   constexpr float kBulbAt[kBulbsPerStrip] = {2.5f, 7.5f, 12.5f};  // evenly spaced, also across the joints
 
   clock_ += dt;
-  if (clock_ > 1000.0f) clock_ -= 1000.0f;
+  constexpr float kWrapSeconds = 4000.0f;  // a whole number of turns at every rate in level()
+  if (clock_ >= kWrapSeconds) clock_ -= kWrapSeconds;
   show_ += dt / kPatternSeconds;
   if (show_ >= static_cast<float>(kPatterns)) show_ -= static_cast<float>(kPatterns);
   const int pattern = std::min(static_cast<int>(show_), kPatterns - 1);

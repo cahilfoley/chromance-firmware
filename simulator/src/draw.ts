@@ -1,5 +1,5 @@
 import { Connection, type Status } from './connection'
-import wasmUrl from './generated/chromance.wasm?url'
+import wasmUrl from './generated/drawing.wasm?url'
 import { Renderer } from './renderer'
 import { clear, finish, paint, setFading, type Rgb } from './strokes'
 import { Wall, type Point } from './wall'

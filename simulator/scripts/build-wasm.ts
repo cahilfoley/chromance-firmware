@@ -1,4 +1,5 @@
-// Compiles the firmware's animation core to WebAssembly.
+// Compiles the firmware's animation core to WebAssembly. With --drawing-only, compiles just what the drawing page needs, to
+// drawing.wasm.
 //
 // Needs a Zig toolchain, which is a self-contained clang. Uses `zig` if it is on the PATH, otherwise fetches a pinned
 // copy through uv (https://docs.astral.sh/uv/).
@@ -10,7 +11,8 @@ const ZIG_VERSION = '0.14.1'
 
 const simulator = resolve(import.meta.dir, '..')
 const core = resolve(simulator, '../lib/ChromanceCore/src')
-const output = join(simulator, 'src/generated/chromance.wasm')
+const drawingOnly = Bun.argv.includes('--drawing-only')
+const output = join(simulator, `src/generated/${drawingOnly ? 'drawing' : 'chromance'}.wasm`)
 
 function findZig(): string[] {
   if (Bun.which('zig')) return ['zig']
@@ -20,6 +22,7 @@ function findZig(): string[] {
 }
 
 const sources = [...new Bun.Glob('**/*.cpp').scanSync({ cwd: core, absolute: true })].sort()
+if (drawingOnly) sources[sources.indexOf(join(core, 'chromance/catalog.cpp'))] = join(simulator, 'wasm/draw_catalog.cpp')
 mkdirSync(join(simulator, 'src/generated'), { recursive: true })
 
 const result = Bun.spawnSync(
@@ -29,7 +32,8 @@ const result = Bun.spawnSync(
     '--target=wasm32-wasi',
     '-mexec-model=reactor',
     '-std=c++17',
-    '-O2',
+    drawingOnly ? '-Os' : '-O2',
+    ...(drawingOnly ? ['-DDRAWING_ONLY'] : []),
     '-fno-exceptions',
     '-Wall',
     '-Wextra',

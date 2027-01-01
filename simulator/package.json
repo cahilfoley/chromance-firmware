@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "bun scripts/build-wasm.ts",
+    "wasm": "bun scripts/build-wasm.ts && bun scripts/build-wasm.ts --drawing-only",
     "dev": "bun run wasm && vite",
     "build": "bun run wasm && tsc && vite build",
     "wall-page": "bun run wasm && tsc && bun scripts/build-wall-page.ts",
