@@ -89,7 +89,7 @@ void CubeThread::render(Stage& stage, Frame& frame, float dt) {
   for (int p = 0; p < length_; p++) {
     const Strip& strip = layout.strips[way_[p].strip];
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float at = static_cast<float>(p) + static_cast<float>(i + 1) / static_cast<float>(kPitchesPerStrip);
+      const float at = static_cast<float>(p) + ledAlong(i);
       // In a finished loop the two ends of the thread meet, and must not show.
       const float behindHead = p < kLoop ? kSoftness : head - at;
       const float aheadOfTail = p >= length_ - kLoop ? kSoftness : at - tail;

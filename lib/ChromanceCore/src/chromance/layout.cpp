@@ -171,7 +171,7 @@ Layout::Layout() {
     const Point top = nodes[wiring.topNode].position;
     const Point bottom = nodes[wiring.bottomNode].position;
     for (int j = 0; j < kLedsPerStrip; j++) {
-      const float t = static_cast<float>(j + 1) / static_cast<float>(kPitchesPerStrip);
+      const float t = ledAlong(j);
       Led& led = leds[strip.ledFromTop(j)];
       led = ledAt({lerp(top.x, bottom.x, t), lerp(top.y, bottom.y, t)});
       maxRadius = std::max(maxRadius, led.radius);

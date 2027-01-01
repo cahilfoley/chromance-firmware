@@ -10,7 +10,6 @@
 namespace chromance {
 namespace {
 
-constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
 constexpr Color kFlagBlue = Color(0.0f, 0.08f, 0.62f);
 constexpr Color kFlagRed = Color(1.0f, 0.0f, 0.04f);
 constexpr Color kFlagWhite = Color(0.86f, 0.86f, 0.86f);
@@ -73,7 +72,7 @@ void GoldenWattle::render(Stage& stage, Frame& frame, float dt) {
     for (const int8_t s : stage.layout.nodes[blossom.node].strips) {
       if (s == Node::kNoStrip) continue;
       for (int i = 0; i < kLedsPerStrip; i++) {
-        const float distance = static_cast<float>(i + 1) / kPitches;
+        const float distance = ledAlong(i);
         if (distance >= radius) break;
         const int led = ledFrom(stage.layout.strips[s], blossom.node, i);
         // Pompoms, not discs: each LED is its own stamen and shimmers a little.
@@ -117,7 +116,7 @@ void AustralianFlag::start(Stage& stage) {
   const CubeShape jack = cubeAt(stage.layout, kCanton);
   cloth_.fill(kFlagBlue);
   for (int i = 0; i < kLedsPerStrip; i++) {
-    const float along = static_cast<float>(i + 1) / kPitches;  // from the end that touches the cross
+    const float along = ledAlong(i);  // from the end that touches the cross
     Color outline = mixLight(kFlagRed, kFlagWhite, smooth((along - 0.1f) / 0.15f));
     outline = mixLight(outline, kJackBlue, smooth((along - 0.55f) / 0.15f));
     for (const auto& edge : jack.inner) cloth_[stage.layout.strips[edge.strip].ledFromTop(i)] = kFlagRed;
@@ -144,7 +143,7 @@ void AustralianFlag::render(Stage& stage, Frame& frame, float dt) {
     for (const int8_t s : layout.nodes[star.node].strips) {
       if (s == Node::kNoStrip) continue;
       for (int i = 0; i < kLedsPerStrip; i++) {
-        const float distance = static_cast<float>(i + 1) / kPitches;
+        const float distance = ledAlong(i);
         Color& pixel = frame[ledFrom(layout.strips[s], star.node, i)];
         pixel = mixLight(pixel, palette::kWhite * shine, smooth((star.size * (0.9f + 0.1f * shine) - distance) / 0.22f));
       }
@@ -189,7 +188,7 @@ void Kangaroo::render(Stage& stage, Frame& frame, float dt) {
     if (level <= 0.0f) return;
     const Strip& strip = stage.layout.strips[stripBetween(stage.layout, line.from, line.to)];
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(i + 1) / kPitches;
+      const float along = ledAlong(i);
       const float shape = length >= 1.0f ? 1.0f : smooth((length - along) / 0.2f + 0.5f);
       Color& pixel = frame[ledFrom(strip, line.from, i)];
       pixel = mixLight(pixel, color, shape * level);
@@ -200,7 +199,7 @@ void Kangaroo::render(Stage& stage, Frame& frame, float dt) {
   for (int g = 0; g < static_cast<int>(std::size(kGround)); g++) {
     const Strip& strip = stage.layout.strips[stripBetween(stage.layout, kGround[g].from, kGround[g].to)];
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(g) + static_cast<float>(i + 1) / kPitches;
+      const float along = static_cast<float>(g) + ledAlong(i);
       const float tuft = smooth(2.2f * sinTurns(along - travelled_) - 1.0f);
       frame[ledFrom(strip, kGround[g].from, i)] = mix(kEarth, kGrass, tuft) * 0.8f;
     }

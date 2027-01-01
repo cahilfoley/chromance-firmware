@@ -146,7 +146,7 @@ void drawChase(const Scene& s, const int8_t* path, int comets, float laps, int f
   for (int e = 0; e < edges; e++) {
     const Strip& strip = s.layout.strips[stripBetween(s.layout, path[e], path[e + 1])];
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(e) + static_cast<float>(i + 1) * (1.0f / static_cast<float>(kPitchesPerStrip));
+      const float along = static_cast<float>(e) + ledAlong(i);
       const float phase = along * perEdge - run;
       const int comet = static_cast<int>(phase);
       const float t = phase - static_cast<float>(comet);  // 1 at the head
@@ -279,7 +279,7 @@ void pictures(const Scene& s) {
     for (const int8_t* path = kPictures[n]; path[1] != kPathEnd; path++, e++) {
       const Strip& strip = s.layout.strips[stripBetween(s.layout, path[0], path[1])];
       for (int i = 0; i < kLedsPerStrip; i++) {
-        const float along = static_cast<float>(i + 1) * (1.0f / static_cast<float>(kPitchesPerStrip));
+        const float along = ledAlong(i);
         const float behind = drawn - static_cast<float>(e) - along;
         if (behind <= 0.0f) break;
         const Color color = mix(palette::kWhite, kColors[n], smooth(behind * 0.5f));

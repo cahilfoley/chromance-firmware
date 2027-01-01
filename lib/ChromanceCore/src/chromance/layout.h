@@ -30,8 +30,19 @@ constexpr int kStripCount = 40;
 constexpr int kLedsPerStrip = 14;
 constexpr int kLedCount = kStripCount * kLedsPerStrip;
 constexpr int kChannelCount = 4;
-/// LED spacings from one node to the next. The joint hides one spacing, so LEDs sit at 1/15 ... 14/15 of a strip.
+/// Small things that step from LED to LED, such as pulses and bubbles, measure their way along a strip in LED pitches. They
+/// take the gap at a joint to be two pitches, as if only one LED were missing. It is wider than that, but then they would
+/// go out at every joint. For where the LEDs really are, see ledAlong().
 constexpr int kPitchesPerStrip = kLedsPerStrip + 1;
+
+/// From the middle of a joint to the first LED, in LED spacings. Measured on a photo of the wall, to within about 0.1: with
+/// 60 LEDs per metre it is 31 mm, and a strip is 279 mm from node to node.
+constexpr float kJointSpacings = 1.88f;
+
+/// How far along its strip the i-th LED (0 to 13) is, from 0 at one node to 1 at the other. Works from either end.
+constexpr float ledAlong(int i) {
+  return (static_cast<float>(i) + kJointSpacings) * (1.0f / (static_cast<float>(kLedsPerStrip - 1) + 2.0f * kJointSpacings));
+}
 constexpr int kHubNode = 15;
 
 /// LEDs on each data channel, in the order the channels appear in the frame buffer.

@@ -189,7 +189,7 @@ void ChristmasTree::render(Stage& stage, Frame& frame, float dt) {
     for (int i = 0; i < kLedsPerStrip; i++) {
       const int led = strip.ledFromTop(i);
       const Point p = layout.leds[led].position;
-      const float along = static_cast<float>(i + 1) / kPitches;
+      const float along = ledAlong(i);
       Color color;
       switch (parts_[s]) {
         case Part::Sky:
@@ -381,7 +381,7 @@ void CandyStripes::render(Stage& stage, Frame& frame, float dt) {
   // would visibly hop from LED to LED.
   std::array<Color, kLedsPerStrip> stripes;
   for (int i = 0; i < kLedsPerStrip; i++) {
-    const float along = static_cast<float>(i + 1) / kPitches;
+    const float along = ledAlong(i);
     stripes[i] = mixLight(kRedStripe, kWhiteStripe, smooth(0.45f + 0.8f * sinTurns(along * kStripesPerStrip - phase_)));
   }
 

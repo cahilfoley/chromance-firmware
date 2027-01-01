@@ -8,8 +8,6 @@
 namespace chromance {
 namespace {
 
-constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
-
 /// Fill the frame from `shade(side, led index, position along the strip from its top)`. An edge that two cubes share gets
 /// an even blend of both.
 template <typename Shade>
@@ -18,7 +16,7 @@ void paintCubes(const Layout& layout, const SolidCubeWall& wall, Frame& frame, S
     const auto& sides = wall.sides[s];
     for (int i = 0; i < kLedsPerStrip; i++) {
       const int led = layout.strips[s].ledFromTop(i);
-      const float along = static_cast<float>(i + 1) / kPitches;
+      const float along = ledAlong(i);
       const Color color = shade(sides[0], led, along);
       frame[led] = sides[1].cube == SolidCubeWall::kNoCube ? color : mixLight(color, shade(sides[1], led, along), 0.5f);
     }

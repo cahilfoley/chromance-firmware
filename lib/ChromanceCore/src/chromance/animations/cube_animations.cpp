@@ -41,7 +41,7 @@ void SolidCubes::render(Stage& stage, Frame& frame, float dt) {
     const float top = static_cast<float>(stage.layout.nodes[strip.topNode].depth);
     const float bottom = static_cast<float>(stage.layout.nodes[strip.bottomNode].depth);
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(i + 1) / static_cast<float>(kPitchesPerStrip);
+      const float along = ledAlong(i);
       const float nearness = clamp01(0.5f + 0.5f * swing * lerp(top, bottom, along) / kDepthRange);
       frame[strip.ledFromTop(i)] = color * lerp(0.65f, 1.0f, nearness);
     }

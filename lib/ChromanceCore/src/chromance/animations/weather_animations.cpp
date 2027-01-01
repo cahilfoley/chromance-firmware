@@ -141,7 +141,7 @@ void Lightning::drawBolt(const Layout& layout, Frame& frame, float reach, const 
     const Segment& segment = segments_[s];
     const float length = std::min(segment.length, reach - segment.start);
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(i + 1) / kPitches;
+      const float along = ledAlong(i);
       if (along > length) break;
       // Branches fade towards their tips.
       const float taper = segment.length < 1.0f ? 1.0f - along / segment.length : 1.0f;

@@ -88,7 +88,7 @@ void DistanceField::measure(const Layout& layout, int source, const Lengths& len
   for (int s = 0; s < kStripCount; s++) {
     const Strip& strip = layout.strips[s];
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float along = static_cast<float>(i + 1) / static_cast<float>(kPitchesPerStrip);
+      const float along = ledAlong(i);
       const float distance = std::min(nodes_[strip.topNode] + along * lengths[s],
                                       nodes_[strip.bottomNode] + (1.0f - along) * lengths[s]);
       leds_[strip.ledFromTop(i)] = distance;

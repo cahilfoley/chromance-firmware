@@ -7,7 +7,6 @@
 namespace chromance {
 namespace {
 
-constexpr float kPitches = static_cast<float>(kPitchesPerStrip);
 constexpr float kSoftness = 0.25f;                  // strips
 constexpr float kFullReach = 2.0f + kSoftness;  // the far corners of a cube are two strips from its middle
 
@@ -48,7 +47,7 @@ void brighten(Color& pixel, const Color& c) {
 void drawCube(const Layout& layout, Frame& frame, const CubeShape& cube, float reach, const Color& color) {
   const auto draw = [&](const CubeShape::Edge& edge, float start, float level) {
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float inside = reach - start - static_cast<float>(i + 1) / kPitches;
+      const float inside = reach - start - ledAlong(i);
       if (inside <= 0.0f) break;
       // The moving end glows white hot, and cools once the whole cube is there.
       const float heat = clamp01(1.0f - inside / 0.7f) * clamp01((kFullReach - reach) * 3.0f);
@@ -105,7 +104,7 @@ void CubeZip::render(Stage& stage, Frame& frame, float dt) {
   const float strength = clamp01(tail / 0.4f);
   for (int p = 0; p < pathLength_; p++) {
     for (int i = 0; i < kLedsPerStrip; i++) {
-      const float behind = head - static_cast<float>(p) - static_cast<float>(i + 1) / kPitches;
+      const float behind = head - static_cast<float>(p) - ledAlong(i);
       if (behind <= 0.0f || behind >= tail) continue;
       const float level = strength * (1.0f - behind / tail) * glide(behind / 0.3f);
       brighten(frame[ledFrom(stage.layout.strips[path_[p].strip], path_[p].from, i)],

@@ -67,8 +67,8 @@ void test_strips_are_unit_length_and_nodes_agree() {
     const Node& bottom = layout.nodes[strip.bottomNode];
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, distance(top.position, bottom.position));
     TEST_ASSERT_TRUE(top.position.y < bottom.position.y);
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f / 15.0f, distance(top.position, layout.leds[strip.ledFromTop(0)].position));
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f / 15.0f,
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.88f / 16.76f, distance(top.position, layout.leds[strip.ledFromTop(0)].position));
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.88f / 16.76f,
                              distance(bottom.position, layout.leds[strip.ledFromTop(13)].position));
   }
 }
