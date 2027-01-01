@@ -19,6 +19,7 @@
 #include "chromance/daylight.h"
 #include "chromance/drawing.h"
 #include "chromance/cubes.h"
+#include "chromance/listener.h"
 #include "chromance/pulses.h"
 #include "chromance/renderer.h"
 #include "chromance/strip_graph.h"
@@ -285,7 +286,10 @@ void test_moving_edges_are_soft() {
                                   AnimationId::CubeSwing, AnimationId::CubeZip, AnimationId::PumpkinHead,
                                   AnimationId::ChristmasCubeZip, AnimationId::CubeThread, AnimationId::Murmuration, AnimationId::Kangaroo,
                                   AnimationId::Snowfall};
-  ids.insert(ids.end(), kCandidates.begin(), kCandidates.end());
+  for (const AnimationId id : kCandidates) {
+    // In a game things vanish when they are eaten, and glitter flares up at once.
+    if (id != AnimationId::DotMuncher && id != AnimationId::SoundRipples) ids.push_back(id);
+  }
   for (const AnimationId id : ids) {
     const auto renderer = std::make_unique<Renderer>(42);
     auto last = renderer->pixels();
@@ -1470,6 +1474,155 @@ void test_show_patterns_glide_and_loop() {
   }
 }
 
+// ---------------------------------------------------------------- music
+
+namespace {
+
+/// A drum on every beat, over a little noise, as loud as a microphone across the room would hear it.
+std::vector<float> drums(float beatsPerMinute, float seconds, float firstBeat, float loudness = 0.01f) {
+  Random random(5);
+  std::vector<float> sound(static_cast<size_t>(seconds * Listener::kSampleRate));
+  for (float& sample : sound) sample = random.between(-0.02f, 0.02f) * loudness;
+  for (float beat = firstBeat; beat < seconds - 0.2f; beat += 60.0f / beatsPerMinute) {
+    const auto start = static_cast<size_t>(beat * Listener::kSampleRate);
+    for (size_t i = 0; i < Listener::kSampleRate / 8; i++) {
+      const float t = static_cast<float>(i) / Listener::kSampleRate;
+      sound[start + i] += loudness * (std::sin(2.0f * kPi * 80.0f * t) + random.between(-0.3f, 0.3f)) * std::exp(-25.0f * t);
+    }
+  }
+  return sound;
+}
+
+Music musicOf(float beatsPerMinute, float phase) {
+  Music music;
+  music.playing = true;
+  music.beatsPerSecond = beatsPerMinute / 60.0f;
+  music.phase = phase;
+  music.loudness = 0.8f;
+  music.bands.fill(0.7f);
+  return music;
+}
+
+}  // namespace
+
+void test_listener_finds_the_beat() {
+  for (const float tempo : {80.0f, 97.3f, 120.0f, 128.0f, 174.0f}) {
+    constexpr float kFirst = 0.3f;
+    const std::vector<float> sound = drums(tempo, 20.0f, kFirst);
+    const auto listener = std::make_unique<Listener>();
+    size_t at = 0;
+    float time = 0.0f;
+    for (; time < 19.5f; time += 0.01f, at += 160) {
+      listener->hear(&sound[at], 160);
+      if (time < 10.0f) continue;
+      const Music music = listener->music();
+      TEST_ASSERT_TRUE(music.playing);
+      TEST_ASSERT_FLOAT_WITHIN(tempo * 0.01f, tempo, music.beatsPerSecond * 60.0f);
+      const float truth = (time + 0.01f - kFirst) * tempo / 60.0f;
+      float off = fract(music.phase - truth);
+      if (off > 0.5f) off -= 1.0f;
+      TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.0f, off / music.beatsPerSecond);  // seconds
+    }
+  }
+}
+
+void test_listener_ignores_the_volume() {
+  const auto quiet = std::make_unique<Listener>();
+  const auto loud = std::make_unique<Listener>();
+  const std::vector<float> a = drums(120.0f, 10.0f, 0.3f, 0.05f);
+  const std::vector<float> b = drums(120.0f, 10.0f, 0.3f, 0.5f);
+  quiet->hear(a.data(), static_cast<int>(a.size()));
+  loud->hear(b.data(), static_cast<int>(b.size()));
+  TEST_ASSERT_TRUE(quiet->music().playing && loud->music().playing);
+  TEST_ASSERT_FLOAT_WITHIN(0.05f, quiet->music().phase, loud->music().phase);
+  for (int band = 0; band < Music::kBands; band++) {
+    TEST_ASSERT_FLOAT_WITHIN(0.15f, quiet->music().bands[band], loud->music().bands[band]);
+  }
+}
+
+void test_listener_is_not_fooled_by_noise_or_silence() {
+  Random random(9);
+  for (const float loudness : {0.0f, 0.00001f, 0.01f, 1.0f}) {
+    const auto listener = std::make_unique<Listener>();
+    std::vector<float> sound(Listener::kSampleRate / 10);
+    for (int i = 0; i < 300; i++) {
+      for (float& sample : sound) sample = random.between(-loudness, loudness);
+      listener->hear(sound.data(), static_cast<int>(sound.size()));
+      if (i > 20) TEST_ASSERT_FALSE(listener->music().playing);
+    }
+  }
+}
+
+void test_listener_notices_the_end_of_a_song() {
+  const auto listener = std::make_unique<Listener>();
+  const std::vector<float> sound = drums(120.0f, 12.0f, 0.3f);
+  listener->hear(sound.data(), static_cast<int>(sound.size()));
+  TEST_ASSERT_TRUE(listener->music().playing);
+  const std::vector<float> silence(Listener::kSampleRate * 3);
+  listener->hear(silence.data(), static_cast<int>(silence.size()));
+  TEST_ASSERT_FALSE(listener->music().playing);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, listener->music().pulse());
+}
+
+void test_band_heights_follow_the_pitch() {
+  for (const float pitch : {100.0f, 1000.0f, 5000.0f}) {
+    const auto listener = std::make_unique<Listener>();
+    std::vector<float> sound(Listener::kSampleRate * 2);
+    for (size_t i = 0; i < sound.size(); i++) {
+      sound[i] = 0.1f * std::sin(2.0f * kPi * fract(pitch * static_cast<float>(i) / Listener::kSampleRate));
+    }
+    listener->hear(sound.data(), static_cast<int>(sound.size()));
+    // Band n holds the octave from 31.25 Hz times 2 to the n.
+    const int expected = static_cast<int>(std::log2(pitch / 31.25f));
+    TEST_ASSERT_TRUE(listener->music().bands[expected] > 0.9f);
+  }
+}
+
+void test_beat_clock_locks_on_without_going_back() {
+  BeatClock clock;
+  for (int i = 0; i < 1234; i++) clock.advance(Music{}, 0.002f, 1.9f);
+  Music music = musicOf(132.0f, 0.1f);
+  for (int i = 0; i < 2000; i++) {
+    music.phase = fract(music.phase + 0.002f * music.beatsPerSecond);
+    TEST_ASSERT_TRUE(clock.advance(music, 0.002f, 1.9f) > 0.0f);
+  }
+  float off = fract(clock.phase() - music.phase);
+  if (off > 0.5f) off -= 1.0f;
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.0f, off);
+}
+
+void test_every_animation_can_dance() {
+  for (int id = 0; id < kAnimationCount; id++) {
+    const auto renderer = std::make_unique<Renderer>(7);
+    renderer->setTimeOfDay(40000.0f);
+    scribble(*renderer);
+    bool lit = false;
+    for (int i = 0; i < 4000; i++) {
+      if (i % 5 == 0) renderer->setMusic(musicOf(140.0f, fract(static_cast<float>(i) * 0.005f * 140.0f / 60.0f)));
+      if (i == 3000) renderer->setMusic(Music{});
+      renderer->render(sceneFor(static_cast<AnimationId>(id)), 0.005f);
+      lit |= !isDark(*renderer);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(lit, kAnimationNames[id]);
+  }
+}
+
+void test_music_leaves_the_countdown_alone() {
+  const auto still = std::make_unique<Renderer>(7);
+  const auto dancing = std::make_unique<Renderer>(7);
+  for (const AnimationId id : {AnimationId::NewYearCountdown, AnimationId::Clock, AnimationId::ReadingMode}) {
+    for (int i = 0; i < 1000; i++) {
+      const float time = 86400.0f - 20.0f + static_cast<float>(i) * 0.01f;
+      still->setTimeOfDay(time);
+      dancing->setTimeOfDay(time);
+      dancing->setMusic(musicOf(150.0f, 0.3f));
+      still->render(sceneFor(id), 0.01f);
+      dancing->render(sceneFor(id), 0.01f);
+      TEST_ASSERT_TRUE_MESSAGE(still->pixels() == dancing->pixels(), animationName(id));
+    }
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_strips_are_unit_length_and_nodes_agree);
@@ -1537,5 +1690,13 @@ int main() {
   RUN_TEST(test_party_mode_and_interruptions);
   RUN_TEST(test_random_commands_never_leave_it_stuck);
   RUN_TEST(test_show_patterns_glide_and_loop);
+  RUN_TEST(test_listener_finds_the_beat);
+  RUN_TEST(test_listener_ignores_the_volume);
+  RUN_TEST(test_listener_is_not_fooled_by_noise_or_silence);
+  RUN_TEST(test_listener_notices_the_end_of_a_song);
+  RUN_TEST(test_band_heights_follow_the_pitch);
+  RUN_TEST(test_beat_clock_locks_on_without_going_back);
+  RUN_TEST(test_every_animation_can_dance);
+  RUN_TEST(test_music_leaves_the_countdown_alone);
   return UNITY_END();
 }

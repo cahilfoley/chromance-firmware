@@ -26,6 +26,12 @@ interface Exports {
   drawBufferSize(): number
   runDrawMessage(size: number): void
   loadDrawing(): void
+  soundRate(): number
+  soundBufferPointer(): number
+  soundBufferSize(): number
+  hearSound(count: number): void
+  stopListening(): void
+  heardTempo(): number
 }
 
 export interface Point {
@@ -147,6 +153,30 @@ export class Wall {
     if (message.length > size) throw new Error(`A drawing message can't be longer than ${size} bytes`)
     this.drawBuffer().set(message)
     this.wasm.runDrawMessage(message.length)
+  }
+
+  /** Samples per second that hear() expects. */
+  get soundRate(): number {
+    return this.wasm.soundRate()
+  }
+
+  /** Let the wall hear some sound, from -1 to 1. It goes through the same beat detector as on the real wall. */
+  hear(samples: Float32Array): void {
+    const size = this.wasm.soundBufferSize()
+    for (let at = 0; at < samples.length; at += size) {
+      const part = samples.subarray(at, at + size)
+      new Float32Array(this.wasm.memory.buffer, this.wasm.soundBufferPointer(), size).set(part)
+      this.wasm.hearSound(part.length)
+    }
+  }
+
+  stopListening(): void {
+    this.wasm.stopListening()
+  }
+
+  /** In beats per minute, or 0 if it hears no beat. */
+  get heardTempo(): number {
+    return this.wasm.heardTempo()
   }
 
   /** Replace the drawing with one that came from the wall. */

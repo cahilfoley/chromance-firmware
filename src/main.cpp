@@ -3,7 +3,7 @@
 //   core 0: controller.cpp decides what to show (button, clock, automatic cycle), and takes orders from home_assistant.cpp
 //   core 1: loop() below draws it, 500 times a second
 //
-// The two sides share nothing but scene_link.h, draw_link.h for drawings from phones, and frame_stats.h and watchdog.h
+// The two sides share nothing but scene_link.h, draw_link.h for drawings from phones, microphone.h for music, and frame_stats.h and watchdog.h
 // to tell how they are doing. Layout and animations are in lib/ChromanceCore, which has no Arduino code in it, so the tests and the
 // browser simulator run exactly the same animations as the wall.
 
@@ -11,11 +11,13 @@
 #include <chromance/renderer.h>
 
 #include "clock_time.h"
+#include "config.h"
 #include "control_link.h"
 #include "controller.h"
 #include "draw_link.h"
 #include "frame_stats.h"
 #include "led_output.h"
+#include "microphone.h"
 #include "rollback.h"
 #include "scene_link.h"
 #include "watchdog.h"
@@ -43,6 +45,7 @@ void setup() {
   led_output::begin();
   draw_link::begin();
   control_link::begin();
+  if (config::kMicrophone) microphone::begin();
   controller::start();
 }
 
@@ -67,6 +70,7 @@ void loop() {
   }
 
   draw_link::receive(renderer());
+  if (config::kMicrophone) microphone::receive(renderer());
   const bool changed = renderer().render(scene_link::read(), dt);
   if (changed || now - lastSent >= kRefreshMicros) {
     lastSent = now;

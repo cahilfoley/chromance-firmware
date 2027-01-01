@@ -9,7 +9,7 @@
 namespace control_link {
 
 struct Command {
-  enum class Type : uint8_t { Power, Brightness, Cycle, Party, Choose, Perform };
+  enum class Type : uint8_t { Power, Brightness, Cycle, Party, Choose, Perform, Music };
   Type type;
   uint8_t value;  ///< On or off, a brightness, or an AnimationId.
 };
@@ -21,6 +21,7 @@ struct Status {
   bool enabled;
   bool cycle;
   bool party;
+  bool music;
 };
 
 /// Call before the other functions.

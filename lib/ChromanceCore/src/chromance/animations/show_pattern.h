@@ -16,11 +16,13 @@ class ShowPattern : public Animation {
 
   void start(Stage& stage) override { show_.emplace(stage.layout); }
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Itself; }
 
  private:
   Pattern pattern_;
   float calmTempo_;
   float beats_ = 0.0f;
+  BeatClock clock_;
   bool again_ = false;
   std::optional<MidnightShow> show_;  ///< Always there after start().
   Glitter glitter_;

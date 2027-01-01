@@ -13,6 +13,7 @@
 #include "draw_server.h"
 #include "frame_stats.h"
 #include "home_assistant.h"
+#include "microphone.h"
 #include "rollback.h"
 #include "scene_link.h"
 #include "secrets.h"
@@ -78,6 +79,8 @@ void obey(Show& show, const control_link::Command& command) {
       return show.setParty(on, millis());
     case Type::Choose:
       return show.choose(static_cast<chromance::AnimationId>(command.value), millis());
+    case Type::Music:
+      return microphone::setEnabled(on);
     case Type::Perform:
       return show.perform(millis());
   }

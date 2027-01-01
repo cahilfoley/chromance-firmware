@@ -171,6 +171,15 @@
         touch-action: manipulation;
       }
 
+      #musicPlayer {
+        width: 100%;
+        height: 40px;
+        margin-top: 10px;
+      }
+      #musicPlayer[hidden] {
+        display: none;
+      }
+
       .sound {
         display: flex;
         align-items: center;
@@ -217,6 +226,9 @@
       }
       .group[data-group='newYear'] {
         --accent: linear-gradient(135deg, #ffb31a, #ff3d9a);
+      }
+      .group[data-group='music'] {
+        --accent: linear-gradient(135deg, #5ee07a, #4de1ff);
       }
       .group[data-group='party'] {
         --accent: linear-gradient(135deg, #ff4fd8, #4de1ff);
@@ -337,6 +349,17 @@
 
     <nav class="list" id="list" aria-label="Animations">
       <a class="draw-link" href="./draw.html">Draw with your finger</a>
+      <section class="group" data-group="music">
+        <h2>Dance to music</h2>
+        <div class="buttons">
+          <button class="animation" id="musicDemo">Play a dance track</button>
+          <button class="animation" id="musicFile">Play a file of yours</button>
+          <button class="animation" id="musicMicrophone">Use the microphone</button>
+        </div>
+        <input type="file" id="musicPicker" accept="audio/*" hidden />
+        <audio id="musicPlayer" controls hidden></audio>
+        <p class="facts" id="musicHeard">Any animation will do. Sound Ripples, Equaliser and party mode show it best. Nothing you play or say leaves this page.</p>
+      </section>
       <section class="group" data-group="newYear">
         <h2>Play New Year's Eve from</h2>
         <label class="sound"><input type="checkbox" id="sound" checked /> Play the music</label>

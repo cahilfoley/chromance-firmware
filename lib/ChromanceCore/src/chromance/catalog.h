@@ -21,6 +21,8 @@
 #include "chromance/animations/cube_color_animations.h"
 #include "chromance/animations/cube_thread.h"
 #include "chromance/animations/cube_zip.h"
+#include "chromance/animations/dot_muncher.h"
+#include "chromance/animations/flowing_animations.h"
 #include "chromance/animations/front_animations.h"
 #include "chromance/animations/halloween_animations.h"
 #include "chromance/animations/live_draw.h"
@@ -29,6 +31,7 @@
 #include "chromance/animations/pulse_animations.h"
 #include "chromance/animations/show_pattern.h"
 #include "chromance/animations/snake.h"
+#include "chromance/animations/sound_ripples.h"
 #include "chromance/animations/twinkle.h"
 #include "chromance/animations/utility_animations.h"
 #include "chromance/animations/wave_animations.h"
@@ -98,6 +101,12 @@ enum class AnimationId : uint8_t {
   Equaliser,
   Searchlights,
   CubesAndRings,
+  Campfire,
+  Aurora,
+  LavaLamp,
+  WavePool,
+  DotMuncher,
+  SoundRipples,
   LayoutTest,
   Count,
 };
@@ -117,6 +126,7 @@ constexpr std::array<const char*, kAnimationCount> kAnimationNames = {
     "Rainbow Swirl", "Kaleidoscope", "Double Helix", "Hexagon Tunnel", "Ring Volleys",
     "Comet Chase", "Popping Cubes", "Colour Sweeps", "Pinwheel", "Tumbling Cubes",
     "Neon Pictures", "Climbing Arrows", "Equaliser", "Searchlights", "Cubes And Rings",
+    "Campfire", "Aurora", "Lava Lamp", "Wave Pool", "Dot Muncher", "Sound Ripples",
     "Layout Test",
 };
 static_assert(kAnimationNames.back() != nullptr, "An animation is missing its name");
@@ -165,7 +175,10 @@ constexpr AnimationId kHalloweenPlaylist[] = {
     AnimationId::PumpkinHead, AnimationId::SpookyPulses, AnimationId::SpiderWeb,
 };
 /// On trial: not in any cycle yet. The simulator lists them separately, for picking favourites.
-constexpr std::array<AnimationId, 0> kCandidates = {};
+constexpr std::array<AnimationId, 6> kCandidates = {
+    AnimationId::Campfire, AnimationId::Aurora,     AnimationId::LavaLamp,
+    AnimationId::WavePool, AnimationId::DotMuncher, AnimationId::SoundRipples,
+};
 
 /// Holds the animation that is showing. They all share one piece of memory, which is as big as the biggest of them, so
 /// adding more costs next to nothing. No heap allocation.
@@ -191,7 +204,8 @@ class Catalog {
                FestiveWave, SolidCubes, Shockwave, CubeHop, Rain, Lightning, Snake, Circuit, Clock, Snowfall, ChristmasTree,
                FairyLights, Snowflake, CandyStripes, CubeZip, CubeThread, Murmuration, CubeStack, CubeDisco, CubeSpin, CubeSwing, GoldenWattle,
                UnionJack, AustralianFlag, Fireworks, Champagne, SpiderWeb, PumpkinHead,
-               Kangaroo, LiveDraw, NewYearCountdown, ShowPattern, LayoutTest>
+               Kangaroo, LiveDraw, NewYearCountdown, ShowPattern, Campfire, Aurora, LavaLamp,
+               WavePool, DotMuncher, SoundRipples, LayoutTest>
       slot_;
   Animation* current_ = nullptr;
 };

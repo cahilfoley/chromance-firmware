@@ -1,5 +1,6 @@
 #include "home_assistant.h"
 
+#include "config.h"
 #include "control_link.h"
 #include "frame_stats.h"
 #include "watchdog.h"
@@ -37,6 +38,14 @@ void HomeAssistant::begin(const MqttSettings& settings) {
   party_.setIcon("mdi:party-popper");
   party_.setCurrentState(status.party);
   party_.onCommand([](bool on, HASwitch*) { control_link::send({Command::Type::Party, on}); });
+
+  if (config::kMicrophone) {
+    music_.emplace("music");
+    music_->setName("Dance to music");
+    music_->setIcon("mdi:music");
+    music_->setCurrentState(status.music);
+    music_->onCommand([](bool on, HASwitch*) { control_link::send({Command::Type::Music, on}); });
+  }
 
   animation_.setName("Animation");
   animation_.onCommand([](chromance::AnimationId id) {
@@ -82,6 +91,7 @@ void HomeAssistant::report() {
   light_.setBrightness(status.brightness);
   cycle_.setState(status.cycle);
   party_.setState(status.party);
+  if (music_) music_->setState(status.music);
   animation_.setState(status.animation);
 
   const frame_stats::Summary frames = frame_stats::latest();

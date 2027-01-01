@@ -10,6 +10,7 @@ class Shockwave : public Animation {
  public:
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Itself; }
 
  private:
   static constexpr int kMaxWaves = 3;
@@ -26,7 +27,8 @@ class Shockwave : public Animation {
   static void draw(const Layout& layout, const Wave& wave, Frame& frame);
 
   std::array<Wave, kMaxWaves> waves_;
-  float untilLaunch_ = 0.0f;
+  BeatClock clock_;
+  int beats_ = 0;
   int launches_ = 0;
   int lastNode_ = -1;
 };

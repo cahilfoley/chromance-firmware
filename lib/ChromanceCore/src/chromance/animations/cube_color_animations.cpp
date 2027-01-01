@@ -93,7 +93,6 @@ static_assert(kDiscoColorCount > SolidCubeWall::kCubeCount, "There must always b
 void CubeDisco::start(Stage& stage) {
   wall_.emplace(stage.layout);
   for (int c = 0; c < SolidCubeWall::kCubeCount; c++) tiles_[c] = {c % kDiscoColorCount, c % kDiscoColorCount, 10.0f};
-  untilBeat_ = 0.5f;
 }
 
 void CubeDisco::beat(Stage& stage) {
@@ -117,11 +116,8 @@ void CubeDisco::render(Stage& stage, Frame& frame, float dt) {
   constexpr float kSwapSeconds = 0.14f;
 
   for (Tile& tile : tiles_) tile.age = std::min(tile.age + dt, 10.0f);
-  untilBeat_ -= dt;
-  if (untilBeat_ <= 0.0f) {
-    untilBeat_ += kBeatSeconds;
-    beat(stage);
-  }
+  clock_.advance(stage.music, dt, 1.0f / kBeatSeconds);
+  if (clock_.struck()) beat(stage);
 
   std::array<Color, SolidCubeWall::kCubeCount> colors;
   for (int c = 0; c < SolidCubeWall::kCubeCount; c++) {

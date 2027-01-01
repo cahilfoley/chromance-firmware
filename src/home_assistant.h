@@ -2,6 +2,7 @@
 
 #include <ArduinoHA.h>
 #include <WiFi.h>
+#include <optional>
 
 #include "animation_select.h"
 
@@ -41,6 +42,7 @@ class HomeAssistant {
   AnimationSelect animation_{"chromance-animation"};
   HASwitch cycle_{"chromance-cycle"};
   HASwitch party_{"chromance-party-mode"};
+  std::optional<HASwitch> music_;  ///< Only with a microphone.
   HAButton play_{"chromance-play-light-show"};
   HASensorNumber frameRate_{"chromance-frame-rate"};
   HASensorNumber slowestFrame_{"chromance-slowest-frame", HANumber::PrecisionP2};

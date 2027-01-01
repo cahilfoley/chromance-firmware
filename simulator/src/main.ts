@@ -1,3 +1,4 @@
+import { Ear } from './ear'
 import wasmUrl from './generated/chromance.wasm?url'
 import { Renderer } from './renderer'
 import { Wall, type AnimationInfo, type Group } from './wall'
@@ -44,6 +45,12 @@ const MUSIC_MIDNIGHT = 120
 
 /** What to look for in the animations that are new. */
 const NOTES: Record<string, string> = {
+  campfire: 'Flames lick up from the bottom, and embers drift off.',
+  aurora: 'Northern lights: slow curtains of green and violet. A calm one.',
+  lavaLamp: 'Warm blobs rise, sink and melt into each other. A calm one.',
+  wavePool: 'Water sloshes from side to side, with foam where it is rough. Now and then something falls in.',
+  dotMuncher: 'The arcade game plays itself. After a big dot the ghosts turn blue and run.',
+  soundRipples: 'The music spreads from the centre: bass red, voices green, high notes blue. Without music it makes up a beat.',
   rainbowSwirl: 'The whole rainbow, stirred. Twice as fast in party mode.',
   kaleidoscope: 'Petals of two colours open and close around the centre. Twice as fast in party mode.',
   doubleHelix: 'Two strands wind around each other. Twice as fast in party mode.',
@@ -157,6 +164,47 @@ async function start(): Promise<void> {
     if (music.paused) music.play().catch(() => undefined)
   }
 
+  const ear = new Ear(wall, element<HTMLAudioElement>('musicPlayer'))
+  const musicButtons = ['musicDemo', 'musicFile', 'musicMicrophone'].map((id) => element<HTMLButtonElement>(id))
+  const heardHint = element('musicHeard').textContent
+
+  /** Start some music, or say why it won't. */
+  async function dance(button: HTMLButtonElement, begin: () => Promise<void>): Promise<void> {
+    if (eve) select(current) // the show has music of its own
+    for (const other of musicButtons) other.classList.toggle('active', other === button)
+    try {
+      await begin()
+      element('musicPlayer').hidden = ear.listening
+    } catch (error) {
+      stopDancing()
+      element('musicHeard').textContent = `That didn't work: ${error instanceof Error ? error.message : String(error)}`
+    }
+  }
+  function stopDancing(): void {
+    ear.stop()
+    element('musicPlayer').hidden = true
+    for (const button of musicButtons) button.classList.remove('active')
+    element('musicHeard').textContent = heardHint
+  }
+  function showTempo(): void {
+    if (!musicButtons.some((button) => button.classList.contains('active'))) return
+    const tempo = wall.heardTempo
+    element('musicHeard').textContent = tempo > 0 ? `It hears ${Math.round(tempo)} beats a minute.` : 'Listening for a beat…'
+  }
+  // Skips the silent minute that the file begins with.
+  musicButtons[0].addEventListener('click', () => dance(musicButtons[0], () => ear.play('./midnight.mp3?v=3#t=60')))
+  musicButtons[1].addEventListener('click', () => element<HTMLInputElement>('musicPicker').click())
+  element('musicPicker').addEventListener('change', () => {
+    const picker = element<HTMLInputElement>('musicPicker')
+    const file = picker.files?.[0]
+    picker.value = ''
+    if (file) void dance(musicButtons[1], () => ear.play(file))
+  })
+  musicButtons[2].addEventListener('click', () => {
+    if (ear.listening) stopDancing()
+    else void dance(musicButtons[2], () => ear.listen())
+  })
+
   /** Seconds after midnight, here or in Sydney. */
   function timeOfShow(): number {
     return wall.eveTime < -3600 ? wall.eveTime - SYDNEY_MIDNIGHT : wall.eveTime
@@ -186,6 +234,7 @@ async function start(): Promise<void> {
   function playEve(seconds: number): void {
     eve = true
     party = false
+    stopDancing()
     wall.playEve(seconds)
     partyButton.classList.remove('active')
     clearSelection()
@@ -281,6 +330,7 @@ async function start(): Promise<void> {
       element('fps').textContent = `${frames} fps`
       frames = 0
       framesSince = now
+      showTempo()
     }
     requestAnimationFrame(animate)
   }

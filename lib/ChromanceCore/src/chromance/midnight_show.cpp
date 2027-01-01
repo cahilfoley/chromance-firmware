@@ -39,6 +39,7 @@ struct Scene {
   int year;
   float beats;  ///< Since the piece began.
   float level;  ///< 0 to 1, for fading in and out.
+  const Music* music = nullptr;
 };
 using Piece = void (*)(const Scene&);
 
@@ -333,6 +334,11 @@ void equaliser(const Scene& s) {
     const float fallen = 0.55f * height(n + 7);  // where the last beat left it
     tops[c] = lerp(fallen, height(n + 8), smooth(t * 4.0f)) * (1.0f - 0.45f * smooth((t - 0.3f) * 1.4f));
   }
+  if (s.music != nullptr && s.music->playing) {
+    // The deepest octave is beyond most speakers.
+    static_assert(kColumns < Music::kBands);
+    for (int c = 0; c < kColumns; c++) tops[c] = 0.05f + 0.95f * s.music->bands[c + 1];
+  }
   for (int i = 0; i < kLedCount; i++) {
     const Point p = s.layout.leds[i].position;
     const float place = (p.x + 2.598f) * (1.0f / 0.8660254f);
@@ -551,10 +557,11 @@ MidnightShow::MidnightShow(const Layout& layout) {
 
 float MidnightShow::loopBeats(Pattern pattern) { return kLoops[static_cast<int>(pattern)].beats; }
 
-float MidnightShow::renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again) const {
+float MidnightShow::renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again,
+                                  const Music* music) const {
   const Loop& loop = kLoops[static_cast<int>(pattern)];
   frame.clear();
-  Scene scene{layout, frame, cubes_, 0, beats, 1.0f};
+  Scene scene{layout, frame, cubes_, 0, beats, 1.0f, music};
   if (again && !loop.seamless && beats < kChange) {
     const float arrived = smooth(beats * (1.0f / kChange));
     scene.beats = beats + loop.beats;

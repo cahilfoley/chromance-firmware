@@ -20,6 +20,7 @@ class Clock : public Animation {
 
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Never; }
 
   /// Node at an hour's position, where 0 is twelve o'clock. Valid after start().
   int hourNode(int hour) const { return hourNodes_[hour]; }

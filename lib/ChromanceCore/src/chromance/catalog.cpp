@@ -136,6 +136,18 @@ Animation& Catalog::load(AnimationId id) {
         return make<ShowPattern>(Pattern::Searchlights);
       case AnimationId::CubesAndRings:
         return make<ShowPattern>(Pattern::CubesAndRings);
+      case AnimationId::Campfire:
+        return make<Campfire>();
+      case AnimationId::Aurora:
+        return make<Aurora>();
+      case AnimationId::LavaLamp:
+        return make<LavaLamp>();
+      case AnimationId::WavePool:
+        return make<WavePool>();
+      case AnimationId::DotMuncher:
+        return make<DotMuncher>();
+      case AnimationId::SoundRipples:
+        return make<SoundRipples>();
       case AnimationId::LayoutTest:
         return make<LayoutTest>();
       case AnimationId::Count:

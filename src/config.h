@@ -28,6 +28,13 @@ constexpr chromance::Daylight kDaylight = {255, 50, 7 * 60, 10 * 60, 18 * 60, 21
 /// The BOOT button on the dev board. Click to step through the animations.
 constexpr uint8_t kButtonPin = 0;
 
+/// Set to true once there is an INMP441 microphone, so the wall can dance to music. Connect VDD to 3.3 V, GND and L/R to
+/// GND, and the other three to these pins. The sound is analysed on the spot, and never stored or sent anywhere.
+constexpr bool kMicrophone = false;
+constexpr int kMicrophoneClockPin = 18;  // SCK
+constexpr int kMicrophoneWordPin = 19;   // WS
+constexpr int kMicrophoneDataPin = 23;   // SD
+
 /// Limit on LED current in milliamps at 5 V, or 0 for no limit. All 560 LEDs at full white can draw over 30 A, so set
 /// this if your power supply can't deliver that. The wall is dimmed to stay below it.
 constexpr uint32_t kMaxMilliamps = 0;

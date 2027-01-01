@@ -8,6 +8,7 @@ namespace chromance {
 class LiveDraw : public Animation {
  public:
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Never; }
 };
 
 }  // namespace chromance

@@ -8,6 +8,7 @@
 #include "chromance/cubes.h"
 #include "chromance/frame.h"
 #include "chromance/layout.h"
+#include "chromance/music.h"
 
 namespace chromance {
 
@@ -55,8 +56,9 @@ class MidnightShow {
 
   /// Draw one piece on its own, `beats` after it began its latest round. After loopBeats() it begins another one. From the
   /// second round on, set `again`, so that the end of the last one makes way smoothly. Clears the frame first. Returns the
-  /// glitter, as render() does.
-  float renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again) const;
+  /// glitter, as render() does. The equaliser shows the music, if there is any.
+  float renderPattern(const Layout& layout, Frame& frame, Pattern pattern, float beats, bool again,
+                      const Music* music = nullptr) const;
   static float loopBeats(Pattern pattern);
 
  private:

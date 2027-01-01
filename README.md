@@ -74,6 +74,16 @@ the light is switched off, or when someone chooses an animation. The wall's butt
 consists of pieces from the midnight show (`animations/show_pattern.h`). Four calmer ones also appear in the everyday
 cycle, at half speed or less. The simulator plays the playlist too, or add `?party=on` to its address.
 
+The wall can dance to music (`listener.h`, `beat_tracker.h`). It measures how loud eight octaves are, works out the tempo,
+and predicts when the next beat falls, so there is no lag. Party pieces, Cube Disco and Shockwave lock on to the beat.
+Equaliser and Sound Ripples show the music itself. Everything else that moves surges on each beat, except the clock, the
+countdown, Reading Mode and drawings. Without music all of them run as usual. Try it with the "Dance to music" buttons in
+the simulator, which runs the same code. It works best with a clear, steady beat.
+
+The wall itself needs an INMP441 microphone for this. Wire it up as described in `src/config.h` and set `kMicrophone` to
+true. A "Dance to music" switch then appears in Home Assistant. The sound is analysed on the board and never stored or sent.
+This part hasn't been tried with a real microphone yet.
+
 Core 1 draws and core 0 does everything else, so a slow network can't make an animation stutter. They share one 32-bit
 atomic value (`src/scene_link.h`), plus a queue of strokes while someone is drawing (`src/draw_link.h`).
 

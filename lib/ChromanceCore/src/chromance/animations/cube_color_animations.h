@@ -24,6 +24,7 @@ class CubeDisco : public Animation {
  public:
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Itself; }
 
  private:
   struct Tile {
@@ -36,7 +37,7 @@ class CubeDisco : public Animation {
 
   std::optional<SolidCubeWall> wall_;
   std::array<Tile, SolidCubeWall::kCubeCount> tiles_;
-  float untilBeat_ = 0.0f;
+  BeatClock clock_;
 };
 
 /// A beam of light turns inside every cube, so they all seem to spin.

@@ -9,6 +9,7 @@ namespace chromance {
 class ReadingMode : public Animation {
  public:
   void render(Stage&, Frame& frame, float) override { frame.fill(palette::kWarmWhite); }
+  Dance dance() const override { return Dance::Never; }
 };
 
 /// Confirms that the layout tables match the wall.
@@ -19,6 +20,7 @@ class LayoutTest : public Animation {
  public:
   void start(Stage&) override { phase_ = 0.0f; }
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Never; }
 
  private:
   float phase_ = 0.0f;

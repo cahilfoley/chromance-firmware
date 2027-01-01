@@ -1,5 +1,6 @@
 // Exposes the firmware's renderer to JavaScript. This is the same code that runs on the wall.
 
+#include <chromance/listener.h>
 #include <chromance/renderer.h>
 
 #include <algorithm>
@@ -167,6 +168,30 @@ EXPORT(render) void render(float dt) {
 }
 
 EXPORT(pixelsPointer) const Light* pixelsPointer() { return average.data(); }
+
+// Music. JavaScript puts sound in the buffer, at soundRate() samples a second, and says how many samples there are.
+
+namespace {
+
+std::optional<Listener> listener;
+std::array<float, 4096> soundBuffer;
+
+}  // namespace
+
+EXPORT(soundRate) int soundRate() { return Listener::kSampleRate; }
+EXPORT(soundBufferPointer) float* soundBufferPointer() { return soundBuffer.data(); }
+EXPORT(soundBufferSize) int soundBufferSize() { return static_cast<int>(soundBuffer.size()); }
+EXPORT(hearSound) void hearSound(int count) {
+  if (!listener) listener.emplace();
+  listener->hear(soundBuffer.data(), count);
+  renderer().setMusic(listener->music());
+}
+EXPORT(stopListening) void stopListening() {
+  listener.reset();
+  renderer().setMusic(Music{});
+}
+/// Beats per minute, or 0 if it hears no beat.
+EXPORT(heardTempo) float heardTempo() { return listener ? 60.0f * listener->music().beatsPerSecond : 0.0f; }
 
 // Drawing. JavaScript puts a message or a saved drawing in the buffer, then says what to do with it.
 

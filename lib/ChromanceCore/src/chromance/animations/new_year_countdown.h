@@ -41,6 +41,7 @@ class NewYearCountdown : public Animation {
 
   void start(Stage& stage) override;
   void render(Stage& stage, Frame& frame, float dt) override;
+  Dance dance() const override { return Dance::Never; }
 
   /// Seconds after midnight, here or in Sydney, negative before it.
   float time() const { return time_; }

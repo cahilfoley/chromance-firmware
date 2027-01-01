@@ -22,14 +22,30 @@ bool Renderer::render(const Scene& scene, float dt) {
   brightness_ = approach(brightness_, static_cast<float>(scene.brightness), kBrightnessPerSecond * dt);
   updateFade(scene, dt);
 
+  if (music_.playing) music_.phase = fract(music_.phase + dt * music_.beatsPerSecond);
+
   // While switched off there is nothing to draw, and the animation resumes where it left off.
   if (fade_ > 0.0f) {
-    Stage stage{layout_, random_, secondsOfDay_, visit_, newYear_, &drawing_, current_.onDemand,
-                current_.party};
-    catalog_.current()->render(stage, frame_, dt);
+    Stage stage = this->stage();
+    Animation& animation = *catalog_.current();
+    float lit = 1.0f;
+    if (music_.playing && animation.dance() == Dance::Surge) {
+      // Three times as fast on the beat as just before the next. On average time passes at its usual speed for a song with
+      // 120 beats a minute, and the faster the song, the faster it goes.
+      const float pulse = music_.pulse();
+      dt *= music_.beatsPerSecond * 0.5f * (0.6f + 1.2f * pulse);
+      lit = 0.78f + 0.22f * pulse;
+    }
+    surge_ = approach(surge_, lit, 0.02f);
+    animation.render(stage, frame_, std::min(dt, kMaxStep));
   }
 
   return writePixels();
+}
+
+Stage Renderer::stage() {
+  return {layout_,   random_, secondsOfDay_, visit_, newYear_, &drawing_, current_.onDemand, current_.party,
+          music_};
 }
 
 void Renderer::draw(const DrawCommand& command) {
@@ -55,16 +71,16 @@ void Renderer::updateFade(const Scene& scene, float dt) {
     started_ = true;
     frame_.clear();
     visit_ = (visit_ + 1) & 0x7FFF;
-    Stage stage{layout_, random_, secondsOfDay_, visit_, newYear_, &drawing_, current_.onDemand,
-                current_.party};
+    Stage stage = this->stage();
     catalog_.load(current_.animation).start(stage);
   }
 }
 
 bool Renderer::writePixels() {
   const float fullLight = 65535.0f * brightness_ / 255.0f;
-  const auto toLight = [this, fullLight](float channel) {
-    const float level = clamp01(channel * fade_);
+  const float shown = fade_ * surge_;
+  const auto toLight = [shown, fullLight](float channel) {
+    const float level = clamp01(channel * shown);
     return static_cast<uint16_t>(level * level * fullLight + 0.5f);
   };
 

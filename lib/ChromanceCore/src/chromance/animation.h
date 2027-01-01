@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 #include "chromance/frame.h"
 #include "chromance/layout.h"
+#include "chromance/music.h"
 #include "chromance/random.h"
 
 namespace chromance {
@@ -24,6 +27,15 @@ struct Stage {
   bool onDemand = false;
   /// See Scene::party.
   bool party = false;
+  /// What the wall hears. Most animations can leave it alone: see Animation::dance().
+  Music music{};
+};
+
+/// What to do when there is music.
+enum class Dance : uint8_t {
+  Surge,   ///< Renderer makes time itself surge on every beat, and the light with it. Works for anything that moves.
+  Itself,  ///< The animation uses Stage::music.
+  Never,   ///< It has to keep to the clock, or stay still.
 };
 
 /// Base class for everything that can appear on the wall.
@@ -43,6 +55,8 @@ class Animation {
 
   /// Draw the next frame. The previous frame's contents are still there, which is how trails work.
   virtual void render(Stage& stage, Frame& frame, float dt) = 0;
+
+  virtual Dance dance() const { return Dance::Surge; }
 };
 
 }  // namespace chromance

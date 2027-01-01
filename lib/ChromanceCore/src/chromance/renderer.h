@@ -25,6 +25,9 @@ class Renderer {
   /// Tell them which year is about to begin, or just has. See nearestNewYear().
   void setNewYear(int year) { newYear_ = year; }
 
+  /// Tell them what the wall hears. In between, the beat goes on by itself. Without music, pass Music{}.
+  void setMusic(const Music& music) { music_ = music; }
+
   /// Carry out an instruction from a drawing page. It shows while the scene is LiveDraw, and is kept until then.
   void draw(const DrawCommand& command);
   Drawing& drawing() { return drawing_; }
@@ -38,6 +41,7 @@ class Renderer {
     return a.animation == b.animation && a.revision == b.revision;
   }
   void updateFade(const Scene& scene, float dt);
+  Stage stage();
   bool writePixels();
 
   Layout layout_;
@@ -52,6 +56,8 @@ class Renderer {
   float brightness_ = 0.0f;  ///< 0 to 255, following Scene::brightness smoothly.
   float secondsOfDay_ = -1.0f;
   int newYear_ = 2027;
+  Music music_;
+  float surge_ = 1.0f;  ///< Dims the picture between beats.
   std::array<Light, kLedCount> pixels_{};
 };
 

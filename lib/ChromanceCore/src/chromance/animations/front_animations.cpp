@@ -18,9 +18,10 @@ constexpr float kDarkSeconds = 0.4f;
 
 }  // namespace
 
-void Shockwave::start(Stage&) {
+void Shockwave::start(Stage& stage) {
   for (Wave& wave : waves_) wave.active = false;
-  untilLaunch_ = 0.0f;
+  beats_ = 0;
+  launch(stage);
 }
 
 void Shockwave::launch(Stage& stage) {
@@ -79,10 +80,11 @@ void Shockwave::draw(const Layout& layout, const Wave& wave, Frame& frame) {
 }
 
 void Shockwave::render(Stage& stage, Frame& frame, float dt) {
-  constexpr float kInterval = 2.0f;
-  untilLaunch_ -= dt;
-  if (untilLaunch_ <= 0.0f) {
-    untilLaunch_ += kInterval;
+  constexpr int kBeats = 4;
+  constexpr float kOwnBeatsPerSecond = 2.0f;
+  clock_.advance(stage.music, dt, kOwnBeatsPerSecond);
+  if (clock_.struck() && ++beats_ >= kBeats) {
+    beats_ = 0;
     launch(stage);
   }
 
